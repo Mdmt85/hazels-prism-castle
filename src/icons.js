@@ -114,6 +114,42 @@ export function uiIcon(name) {
       return `<svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true">
         <path d="M11 11l18 18M29 11L11 29" stroke="#7A5226" stroke-width="4.5" stroke-linecap="round"/>
       </svg>`;
+    case 'zoomOut':
+      return `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+        <circle cx="21" cy="21" r="12" fill="#E8F6FF" stroke="#6D4C2D" stroke-width="3.4"/>
+        <path d="M15 21h12M30 30l9 9" stroke="#6D4C2D" stroke-width="4.2" stroke-linecap="round"/>
+      </svg>`;
+    case 'zoomIn':
+      return `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+        <circle cx="21" cy="21" r="12" fill="#FFF3C2" stroke="#6D4C2D" stroke-width="3.4"/>
+        <path d="M15 21h12M21 15v12M30 30l9 9" stroke="#6D4C2D" stroke-width="4.2" stroke-linecap="round"/>
+      </svg>`;
+    case 'gallery':
+      return `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+        <rect x="6" y="10" width="36" height="28" rx="6" fill="#FFE6B5" stroke="#6D4C2D" stroke-width="3.2"/>
+        <path d="M11 33l8-10 7 8 5-6 6 8z" fill="#63B882" stroke="#3B6E4C" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="32" cy="18" r="3.8" fill="#FFD347" stroke="#A66E08" stroke-width="1.6"/>
+      </svg>`;
+    case 'camera':
+      return `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+        <path d="M16 12l3-4h10l3 4h6a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5z" fill="#B5DDFB" stroke="#466886" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="24" cy="26" r="8.5" fill="#FFFFFF" stroke="#466886" stroke-width="3"/>
+        <circle cx="24" cy="26" r="4.5" fill="#469AF2"/>
+        <circle cx="37" cy="19" r="2" fill="#FFD347"/>
+      </svg>`;
+    case 'saveSlot':
+      return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <path d="M24 9v22M14 21l10 10 10-10" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M10 38h28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+      </svg>`;
+    case 'newCanvas':
+      return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <path d="M24 10v28M10 24h28" fill="none" stroke="#6D4C2D" stroke-width="5" stroke-linecap="round"/>
+      </svg>`;
+    case 'download':
+      return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <path d="M24 8v21M14 21l10 10 10-10M10 38h28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
     default:
       return '';
   }
@@ -191,6 +227,41 @@ export function tileTrayIcon(shape, colorKey = 'ruby', rot = 0) {
         <path d="M17 50V32a11 11 0 0 1 22 0v18" fill="none" stroke="${rim}" stroke-width="2.2"/>
         <circle cx="11" cy="14" r="2" fill="${rim}"/>
         <circle cx="45" cy="14" r="2" fill="${rim}"/>
+      </svg>`;
+    case 'big_square':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <rect x="4" y="4" width="48" height="48" rx="5" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3"/>
+        <line x1="28" y1="6" x2="28" y2="50" stroke="${rim}" stroke-width="2" opacity="0.72"/>
+        <line x1="6" y1="28" x2="50" y2="28" stroke="${rim}" stroke-width="2" opacity="0.72"/>
+        <line x1="8" y1="8" x2="28" y2="28" stroke="${rim}" stroke-width="1.3" opacity="0.5"/>
+        <line x1="28" y1="8" x2="48" y2="28" stroke="${rim}" stroke-width="1.3" opacity="0.5"/>
+        <line x1="8" y1="48" x2="28" y2="28" stroke="${rim}" stroke-width="1.3" opacity="0.5"/>
+        <line x1="48" y1="48" x2="28" y2="28" stroke="${rim}" stroke-width="1.3" opacity="0.5"/>
+      </svg>`;
+    case 'bridge_arch':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <path d="M4 15h48v28h-9V37a15 15 0 0 0-30 0v6H4z" fill="${fill}" fill-opacity="0.86" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M13 43v-6a15 15 0 0 1 30 0v6" fill="none" stroke="${rim}" stroke-width="2"/>
+        <line x1="4" y1="20" x2="52" y2="20" stroke="${rim}" stroke-width="1.6" opacity="0.65"/>
+      </svg>`;
+    case 'dome':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <path d="M5 42Q5 16 28 16T51 42z" fill="${fill}" fill-opacity="0.85" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M28 16v26M16 42Q19 20 28 16M40 42Q37 20 28 16" fill="none" stroke="${rim}" stroke-width="1.8" opacity="0.72"/>
+        <circle cx="28" cy="12" r="3.5" fill="#FFD347" stroke="#A66E08" stroke-width="1.6"/>
+      </svg>`;
+    case 'flag_spire':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <polygon points="24,14 44,50 6,50" fill="${fill}" fill-opacity="0.86" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <line x1="24" y1="4" x2="24" y2="15" stroke="#8C6238" stroke-width="3" stroke-linecap="round"/>
+        <polygon points="24,4 45,9 24,15" fill="#FFD347" stroke="#9E680A" stroke-width="1.8" stroke-linejoin="round"/>
+        <line x1="24" y1="22" x2="24" y2="48" stroke="${rim}" stroke-width="1.5" opacity="0.65"/>
+      </svg>`;
+    case 'star_window':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <rect x="6" y="6" width="44" height="44" rx="5" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3"/>
+        <path d="M28 10l4.6 11.4L44 26l-11.4 4.6L28 42l-4.6-11.4L12 26l11.4-4.6z" fill="#FFE66D" stroke="#7A4C06" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="28" cy="26" r="4" fill="#FFFFFF" opacity="0.85"/>
       </svg>`;
     default:
       return '';
@@ -277,4 +348,72 @@ export function puzzleMiniPreview(puzzle) {
     </svg>`;
   }
   return uiIcon('puzzle');
+}
+
+export function renderBuildPreviewSvg(tiles = []) {
+  if (!tiles || tiles.length === 0) {
+    return `<svg viewBox="0 0 92 68" width="92" height="68" aria-hidden="true">
+      <line x1="12" y1="54" x2="80" y2="54" stroke="#B6C98E" stroke-width="4" stroke-linecap="round"/>
+    </svg>`;
+  }
+  let minX = 999;
+  let maxX = -999;
+  let maxY = 0;
+  for (const s of tiles) {
+    const sz = getTileSize(s.shape, s.rot || 0);
+    minX = Math.min(minX, s.gx);
+    maxX = Math.max(maxX, s.gx + sz.w);
+    maxY = Math.max(maxY, s.gy + sz.h);
+  }
+  const pad = 1.4;
+  const vw = Math.max(8, maxX - minX + pad * 2);
+  const vh = Math.max(6, maxY + pad * 2);
+  const paths = tiles
+    .map((s) => {
+      const col = COLORS[s.color || s.tint || 'sapphire']?.fillSolid || '#5BA4F8';
+      const sz = getTileSize(s.shape, s.rot || 0);
+      const x = s.gx - minX + pad;
+      const y = maxY + pad - (s.gy + sz.h);
+      if (s.shape === 'spire' || s.shape === 'flag_spire') {
+        const flag =
+          s.shape === 'flag_spire'
+            ? `<line x1="${x + sz.w / 2}" y1="${y}" x2="${x + sz.w / 2}" y2="${y - 0.9}" stroke="#7A5226" stroke-width="0.22"/><polygon points="${x + sz.w / 2},${y - 0.9} ${x + sz.w / 2 + 1.1},${y - 0.55} ${x + sz.w / 2},${y - 0.2}" fill="#FFD347"/>`
+            : '';
+        return `${flag}<polygon points="${x + sz.w / 2},${y} ${x + sz.w},${y + sz.h} ${x},${y + sz.h}" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      if (s.shape === 'dome') {
+        return `<path d="M${x},${y + sz.h} Q${x},${y} ${x + sz.w / 2},${y} T${x + sz.w},${y + sz.h} z" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      if (s.shape === 'buttress') {
+        const pts =
+          s.rot === 270
+            ? `${x},${y + sz.h} ${x + sz.w},${y + sz.h} ${x + sz.w},${y}`
+            : s.rot === 90
+            ? `${x},${y} ${x + sz.w},${y} ${x},${y + sz.h}`
+            : s.rot === 180
+            ? `${x},${y} ${x + sz.w},${y} ${x + sz.w},${y + sz.h}`
+            : `${x},${y + sz.h} ${x + sz.w},${y + sz.h} ${x},${y}`;
+        return `<polygon points="${pts}" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      if (s.shape === 'battlement') {
+        return `<path d="M${x},${y} h0.55 v0.55 h0.25 v-0.55 h0.4 v0.55 h0.25 v-0.55 h0.55 v${sz.h} h-${sz.w} z" fill="${col}" stroke="#4E3B2B" stroke-width="0.2"/>`;
+      }
+      if (s.shape === 'rose_window') {
+        return `<rect x="${x}" y="${y}" width="${sz.w}" height="${sz.h}" rx="0.2" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>
+                <circle cx="${x + 1}" cy="${y + 1}" r="0.72" fill="#FFE66D" stroke="#4E3B2B" stroke-width="0.16"/>`;
+      }
+      if (s.shape === 'star_window') {
+        return `<rect x="${x}" y="${y}" width="${sz.w}" height="${sz.h}" rx="0.2" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>
+                <polygon points="${x + 1},${y + 0.25} ${x + 1.25},${y + 0.75} ${x + 1.75},${y + 1} ${x + 1.25},${y + 1.25} ${x + 1},${y + 1.75} ${x + 0.75},${y + 1.25} ${x + 0.25},${y + 1} ${x + 0.75},${y + 0.75}" fill="#FFE66D"/>`;
+      }
+      if (s.shape === 'doorway') {
+        return `<path d="M${x},${y} h${sz.w} v${sz.h} h-0.55 v-0.85 a0.45,0.45 0 0 0 -0.9,0 v0.85 h-0.55 z" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      if (s.shape === 'bridge_arch') {
+        return `<path d="M${x},${y} h${sz.w} v${sz.h} h-0.7 v-0.5 a1.3,1.1 0 0 0 -2.6,0 v0.5 h-0.7 z" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      return `<rect x="${x}" y="${y}" width="${sz.w}" height="${sz.h}" rx="0.16" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+    })
+    .join('');
+  return `<svg viewBox="0 0 ${vw} ${vh}" width="112" height="76" aria-hidden="true">${paths}</svg>`;
 }

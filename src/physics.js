@@ -82,12 +82,14 @@ export class EffectsSim {
     }
   }
 
-  spawnMarbles(tiles) {
+  spawnMarbles(tiles, bounds = { cols: GRID_COLS, rows: GRID_ROWS }) {
+    const cols = bounds?.cols ?? GRID_COLS;
+    const rows = bounds?.rows ?? GRID_ROWS;
     const huePalette = ['#FF5C8A', '#FFD34A', '#4CE0F0', '#9E6CFF', '#4CE088'];
-    let spawnY = 10.5;
-    let spawnXs = [10, 12, 14];
+    let spawnY = Math.min(rows - 0.5, 10.5);
+    let spawnXs = [cols / 2 - 2, cols / 2, cols / 2 + 2];
     if (tiles.length > 0) {
-      let minX = GRID_COLS;
+      let minX = cols;
       let maxX = 0;
       let maxY = 0;
       for (const t of tiles) {
@@ -98,15 +100,15 @@ export class EffectsSim {
           if (p.y > maxY) maxY = p.y;
         }
       }
-      spawnY = Math.min(GRID_ROWS - 0.4, Math.max(7.5, maxY + 2.2));
+      spawnY = Math.min(rows - 0.4, Math.max(7.5, maxY + 2.2));
       const mid = (minX + maxX) / 2;
-      const span = Math.max(2.0, Math.min(6.0, (maxX - minX) * 0.55));
+      const span = Math.max(2.0, Math.min(8.0, (maxX - minX) * 0.55));
       spawnXs = [mid - span * 0.48, mid - 0.15, mid + span * 0.48];
     }
 
     for (let i = 0; i < 3; i += 1) {
       this.marbles.push({
-        x: Math.max(1.5, Math.min(GRID_COLS - 1.5, spawnXs[i] + (Math.random() - 0.5) * 0.4)),
+        x: Math.max(1.5, Math.min(cols - 1.5, spawnXs[i] + (Math.random() - 0.5) * 0.4)),
         y: spawnY + i * 0.45,
         vx: (Math.random() - 0.5) * 1.6,
         vy: -0.2,
@@ -149,8 +151,10 @@ export class EffectsSim {
     return Math.min(1, this.windTimer / 1.0);
   }
 
-  update(dt, tiles) {
+  update(dt, tiles, bounds = { cols: GRID_COLS, rows: GRID_ROWS }) {
     const safeDt = Math.min(dt, 0.05);
+    const cols = bounds?.cols ?? GRID_COLS;
+    const rows = bounds?.rows ?? GRID_ROWS;
 
     // 1. Update marbles against tile edges + ground
     const edges = [];
@@ -225,8 +229,8 @@ export class EffectsSim {
           m.x = m.r;
           m.vx = Math.abs(m.vx) * 0.6;
         }
-        if (m.x > GRID_COLS - m.r) {
-          m.x = GRID_COLS - m.r;
+        if (m.x > cols - m.r) {
+          m.x = cols - m.r;
           m.vx = -Math.abs(m.vx) * 0.6;
         }
       }
@@ -241,11 +245,11 @@ export class EffectsSim {
 
     // 2. Update rain & splashes
     if (this.rainActive) {
-      const targetCount = 46;
+      const targetCount = cols > 24 ? 64 : 46;
       while (this.raindrops.length < targetCount) {
         this.raindrops.push({
-          x: Math.random() * GRID_COLS,
-          y: GRID_ROWS + Math.random() * 5,
+          x: Math.random() * cols,
+          y: rows + Math.random() * 5,
           vy: -13 - Math.random() * 4,
           vx: -1.1,
           len: 0.55 + Math.random() * 0.35,

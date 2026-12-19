@@ -33,6 +33,14 @@
 
       <div id="puzzle-progress" class="progress-pill hidden" aria-label="Puzzle progress"></div>
 
+      <div id="sandbox-tools" class="pill-group sandbox-tools hidden" role="group" aria-label="Free-Build tools">
+        <button id="btn-zoom" class="hud-btn" type="button" aria-label="Toggle wide view"></button>
+        <div class="pill-divider" aria-hidden="true"></div>
+        <button id="btn-gallery" class="hud-btn" type="button" aria-label="Saved castles"></button>
+        <div class="pill-divider" aria-hidden="true"></div>
+        <button id="btn-snapshot" class="hud-btn" type="button" aria-label="Take photo"></button>
+      </div>
+
       <div class="hud-group hud-right">
         <button id="btn-night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
         <div class="test-anchor">
@@ -81,6 +89,54 @@
         <button id="btn-win-next" class="next-btn" type="button" aria-label="Next puzzle"></button>
       </div>
     </div>
+
+    <!-- Welcome Mode Picker (shown on launch) -->
+    <div id="welcome-overlay" class="overlay" role="dialog" aria-modal="true" aria-label="Choose mode">
+      <div class="welcome-card">
+        <div class="welcome-badge" id="welcome-icon"></div>
+        <h1 class="welcome-title">Hazel's Prism Castle</h1>
+        <div class="welcome-choices">
+          <button id="btn-welcome-puzzles" class="welcome-choice choice-puzzles" type="button">
+            <span class="choice-icon" id="welcome-puzzle-icon"></span>
+            <span class="choice-label">Puzzles</span>
+          </button>
+          <button id="btn-welcome-free" class="welcome-choice choice-free" type="button">
+            <span class="choice-icon" id="welcome-free-icon"></span>
+            <span class="choice-label">Free-Build</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual Save Gallery Overlay (2x3 castle snapshots) -->
+    <div id="gallery-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Saved castles">
+      <div class="modal-card gallery-card">
+        <div class="modal-head">
+          <div class="modal-badge" id="gallery-badge-icon"></div>
+          <div class="gallery-actions">
+            <button id="btn-gallery-new" class="pill-action secondary" type="button" aria-label="New blank meadow"></button>
+            <button id="btn-gallery-save" class="pill-action primary" type="button" aria-label="Save current castle"></button>
+          </div>
+          <button id="btn-close-gallery" class="hud-btn solo-pill compact-pill" type="button" aria-label="Close"></button>
+        </div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+      </div>
+    </div>
+
+    <!-- Snapshot Polaroid Overlay -->
+    <div id="snapshot-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Castle photo">
+      <div class="polaroid-card">
+        <div class="polaroid-frame">
+          <img id="snapshot-img" alt="Hazel's Prism Castle photo" />
+        </div>
+        <div class="polaroid-actions">
+          <a id="btn-snapshot-download" class="pill-action primary" download="hazels-prism-castle.png" aria-label="Save photo"></a>
+          <button id="btn-close-snapshot" class="hud-btn solo-pill compact-pill" type="button" aria-label="Close"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="camera-flash" class="camera-flash hidden" aria-hidden="true"></div>
   </div>
 
   <script type="module" src="src/main.js"></script>

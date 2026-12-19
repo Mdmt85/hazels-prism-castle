@@ -67,8 +67,24 @@ body {
 }
 
 .hud-group,
-.hud-bar > .progress-pill {
+.hud-bar > .progress-pill,
+.hud-bar > .sandbox-tools {
   pointer-events: auto;
+}
+
+.sandbox-tools .hud-btn {
+  min-width: 48px;
+  height: 46px;
+  padding: 0 8px;
+}
+
+.sandbox-tools .pill-divider {
+  height: 30px;
+}
+
+.sandbox-tools .hud-btn.active-zoom {
+  background: linear-gradient(180deg, #FFF3B0 0%, #FFD65A 100%);
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(145, 98, 22, 0.22);
 }
 
 .hud-group {
@@ -572,6 +588,325 @@ body {
   transform: scale(0.92);
 }
 
+/* Free-Build 13-shape tray desktop sizing */
+.tray.sandbox-tray {
+  gap: 8px;
+  padding: 9px 12px;
+}
+
+.tray.sandbox-tray .tray-shapes {
+  gap: 4px;
+}
+
+.tray.sandbox-tray .shape-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+.tray.sandbox-tray .shape-btn svg {
+  width: 36px;
+  height: 36px;
+}
+
+.tray.sandbox-tray .rotate-btn {
+  width: 42px;
+  height: 46px;
+}
+
+.tray.sandbox-tray .tray-colors {
+  grid-template-columns: repeat(3, 30px);
+  grid-template-rows: repeat(2, 28px);
+  gap: 5px;
+}
+
+.tray.sandbox-tray .swatch-btn {
+  width: 28px;
+  height: 28px;
+}
+
+/* Welcome Mode Picker */
+.welcome-card {
+  width: min(560px, 94vw);
+  background: linear-gradient(180deg, #FFF9EB 0%, #F7E8CC 100%);
+  border: 4px solid #D1AF82;
+  border-radius: 36px;
+  box-shadow: 0 24px 60px rgba(34, 22, 10, 0.36), inset 0 3px 0 #FFFFFF;
+  padding: 26px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.welcome-badge {
+  width: 78px;
+  height: 78px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid #D1AF82;
+  box-shadow: 0 8px 20px rgba(82, 56, 28, 0.22);
+}
+
+.welcome-badge img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.welcome-title {
+  margin: 0;
+  font-size: clamp(24px, 4.5vw, 32px);
+  font-weight: 900;
+  color: #6D4C2D;
+  letter-spacing: -0.01em;
+}
+
+.welcome-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.welcome-choice {
+  appearance: none;
+  border: 3px solid #DFC49B;
+  border-radius: 26px;
+  padding: 22px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(82, 56, 28, 0.16), inset 0 3px 0 #FFFFFF;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.welcome-choice:active {
+  transform: scale(0.95);
+}
+
+.welcome-choice.choice-puzzles {
+  background: linear-gradient(180deg, #FFFDF2 0%, #FFEBA8 100%);
+  border-color: #E6AE35;
+}
+
+.welcome-choice.choice-free {
+  background: linear-gradient(180deg, #F4FCFF 0%, #D9F2FF 100%);
+  border-color: #5FAEEB;
+}
+
+.choice-icon svg {
+  width: 62px;
+  height: 54px;
+}
+
+.choice-label {
+  font-size: 20px;
+  font-weight: 900;
+  color: #6D4C2D;
+}
+
+/* Gallery Overlay */
+.gallery-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill-action {
+  appearance: none;
+  border: 2.5px solid #D1AF82;
+  border-radius: 999px;
+  height: 50px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  text-decoration: none;
+  box-shadow: var(--wood-btn-shadow);
+  transition: transform 0.12s ease;
+}
+
+.pill-action:active {
+  transform: scale(0.94);
+}
+
+.pill-action.primary {
+  background: linear-gradient(180deg, #4FE08E 0%, #26B668 100%);
+  border-color: #1C8E4F;
+  color: #FFFFFF;
+}
+
+.pill-action.secondary {
+  background: linear-gradient(180deg, #FFFDF5 0%, #F2E2C4 100%);
+  color: #6D4C2D;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.gallery-slot {
+  position: relative;
+  border: 3px solid #DFC49B;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDF4DE 100%);
+  border-radius: 22px;
+  padding: 12px 10px;
+  min-height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 12px rgba(96, 68, 36, 0.14), inset 0 2px 0 #FFFFFF;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.gallery-slot:active {
+  transform: scale(0.95);
+}
+
+.gallery-slot.empty {
+  border-style: dashed;
+  background: rgba(255, 251, 240, 0.65);
+  color: #A68A66;
+  cursor: default;
+}
+
+.gallery-del {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #D1909B;
+  background: #FFF2F4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.gallery-del.confirm-clear {
+  background: #FF6B85;
+  border-color: #B4233C;
+  transform: scale(1.1);
+}
+
+.gallery-del svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Snapshot Polaroid Overlay */
+.polaroid-card {
+  width: min(640px, 94vw);
+  background: #FFFDF7;
+  border: 4px solid #DFC7A2;
+  border-radius: 28px;
+  padding: 18px 18px 20px;
+  box-shadow: 0 26px 64px rgba(28, 18, 8, 0.42);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.polaroid-frame {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2.5px solid #E8D7BC;
+  background: #F4E9D2;
+}
+
+.polaroid-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.polaroid-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.camera-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #FFFFFF;
+  pointer-events: none;
+  animation: flashFade 0.36s ease-out forwards;
+}
+
+@keyframes flashFade {
+  from { opacity: 0.92; }
+  to { opacity: 0; }
+}
+
+/* Tablet portrait & compact desktop 13-shape tray wrapping */
+@media (max-width: 1023px) {
+  .tray.sandbox-tray {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 8px;
+    width: min(640px, calc(100vw - 16px));
+    padding: 8px 10px;
+    border-radius: 24px;
+  }
+
+  .tray.sandbox-tray .tray-shapes {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .tray.sandbox-tray .shape-btn {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 12px;
+  }
+
+  .tray.sandbox-tray .shape-btn svg {
+    width: 78%;
+    height: 78%;
+  }
+
+  .tray.sandbox-tray .tray-shapes + .tray-divider {
+    display: none;
+  }
+
+  .tray.sandbox-tray .tray-colors {
+    grid-template-columns: repeat(6, 34px);
+    grid-template-rows: 34px;
+    gap: 7px;
+  }
+
+  .tray.sandbox-tray .swatch-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 /* Portrait iPad responsive tuning (820x1180) */
 @media (max-width: 900px) {
   .tray {
@@ -646,10 +981,36 @@ body {
     gap: 5px;
   }
 
-  .hud-bar > .progress-pill {
+  .hud-bar > .progress-pill,
+  .hud-bar > .sandbox-tools {
     order: 3;
     margin: 0 auto;
-    height: 34px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .sandbox-tools .hud-btn {
+    min-width: 40px;
+    height: 30px;
+    padding: 0 6px;
+  }
+
+  .sandbox-tools .hud-btn svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .sandbox-tools .pill-divider {
+    height: 18px;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pill-action {
+    height: 44px;
     padding: 0 12px;
     font-size: 14px;
   }
@@ -735,6 +1096,35 @@ body {
   .swatch-btn {
     width: 30px;
     height: 30px;
+  }
+
+  .tray.sandbox-tray {
+    width: calc(100vw - 16px);
+    padding: 7px 8px;
+    gap: 6px;
+    border-radius: 22px;
+  }
+
+  .tray.sandbox-tray .tray-shapes {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .tray.sandbox-tray .rotate-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .tray.sandbox-tray .tray-colors {
+    grid-template-columns: repeat(6, 30px);
+    grid-template-rows: 30px;
+    gap: 6px;
+  }
+
+  .tray.sandbox-tray .swatch-btn {
+    width: 28px;
+    height: 28px;
   }
 
   .tray-divider {

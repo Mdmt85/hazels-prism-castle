@@ -4,6 +4,8 @@
 
 export const GRID_COLS = 24;
 export const GRID_ROWS = 14;
+export const SANDBOX_COLS = 36;
+export const SANDBOX_ROWS = 22;
 
 export const COLOR_ORDER = [
   'ruby',
@@ -165,6 +167,16 @@ export const SHAPE_ORDER = [
   'doorway',
 ];
 
+export const SANDBOX_EXTRA_SHAPES = [
+  'big_square',
+  'bridge_arch',
+  'dome',
+  'flag_spire',
+  'star_window',
+];
+
+export const ALL_SHAPES_ORDER = [...SHAPE_ORDER, ...SANDBOX_EXTRA_SHAPES];
+
 export const SHAPES = {
   square: {
     key: 'square',
@@ -230,6 +242,46 @@ export const SHAPES = {
     solid: true,
     defaultColor: 'amber',
   },
+  big_square: {
+    key: 'big_square',
+    label: 'Big Wall',
+    rotatable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'sapphire',
+  },
+  bridge_arch: {
+    key: 'bridge_arch',
+    label: 'Bridge Arch',
+    rotatable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'turquoise',
+  },
+  dome: {
+    key: 'dome',
+    label: 'Dome',
+    rotatable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'amethyst',
+  },
+  flag_spire: {
+    key: 'flag_spire',
+    label: 'Flag Spire',
+    rotatable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'ruby',
+  },
+  star_window: {
+    key: 'star_window',
+    label: 'Star Window',
+    rotatable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'amber',
+  },
 };
 
 export function normalizeRot(rot = 0) {
@@ -254,6 +306,13 @@ export function getTileSize(shape, rot = 0) {
       return r === 90 || r === 270 ? { w: 4, h: 1 } : { w: 1, h: 4 };
     case 'spire':
       return r === 90 || r === 270 ? { w: 3, h: 2 } : { w: 2, h: 3 };
+    case 'big_square':
+      return { w: 4, h: 4 };
+    case 'bridge_arch':
+    case 'dome':
+      return { w: 4, h: 2 };
+    case 'flag_spire':
+      return { w: 2, h: 3 };
     default:
       return { w: 2, h: 2 };
   }
@@ -331,6 +390,34 @@ export function getLocalPolygon(shape, rot = 0) {
         { x: 0, y: 0 },
         { x: 2, y: 0 },
         { x: 0, y: 2 },
+      ];
+    case 'big_square':
+      return [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 4 },
+        { x: 0, y: 4 },
+      ];
+    case 'bridge_arch':
+      return [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 2 },
+        { x: 0, y: 2 },
+      ];
+    case 'dome':
+      return [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 3.6, y: 1.25 },
+        { x: 2, y: 2 },
+        { x: 0.4, y: 1.25 },
+      ];
+    case 'flag_spire':
+      return [
+        { x: 0, y: 0 },
+        { x: 2, y: 0 },
+        { x: 1, y: 3 },
       ];
     default:
       return [

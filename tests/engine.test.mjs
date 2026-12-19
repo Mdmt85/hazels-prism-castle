@@ -2,15 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  ALL_SHAPES_ORDER,
+  SANDBOX_COLS,
+  SANDBOX_EXTRA_SHAPES,
+  SANDBOX_ROWS,
   SHAPE_ORDER,
   getTilePolygon,
   getTileSize,
   mixOpticalColors,
 } from '../src/config.js';
 import {
+  canPlaceTile,
   evaluatePuzzle,
   findBestSnap,
   getGroundedIds,
+  isPositionSheltered,
   tilesOverlap,
 } from '../src/engine.js';
 import { PUZZLES } from '../src/puzzles.js';
@@ -229,4 +235,64 @@ test('all 10 puzzles fail empty and solve with valid architectures', () => {
     { shape: 'square', gx: 11, gy: 8 },
   ]);
   assert.equal(evaluatePuzzle(bell, towerBell).solved, true, '5-unit grounded tower touching bottom of bell must solve');
+});
+
+test('all 5 new Free-Build shapes have valid sizes and polygons', () => {
+  assert.equal(SANDBOX_EXTRA_SHAPES.length, 5);
+  assert.equal(ALL_SHAPES_ORDER.length, 13);
+  for (const shape of SANDBOX_EXTRA_SHAPES) {
+    const sz = getTileSize(shape, 0);
+    assert.ok(sz.w > 0 && sz.h > 0, `${shape} size must be positive`);
+    const poly = getTilePolygon({ shape, gx: 4, gy: 2, rot: 0 });
+    assert.ok(poly.length >= 3, `${shape} polygon must have >= 3 vertices`);
+  }
+  assert.deepEqual(getTileSize('big_square', 0), { w: 4, h: 4 });
+  assert.deepEqual(getTileSize('bridge_arch', 0), { w: 4, h: 2 });
+  assert.deepEqual(getTileSize('dome', 0), { w: 4, h: 2 });
+  assert.deepEqual(getTileSize('flag_spire', 0), { w: 2, h: 3 });
+  assert.deepEqual(getTileSize('star_window', 0), { w: 2, h: 2 });
+});
+
+test('sandbox bounds allow 36x22 placement while default puzzle bounds reject it', () => {
+  const highFarTile = { id: 1, shape: 'big_square', gx: 30, gy: 16, rot: 0 };
+  const sandboxBounds = { cols: SANDBOX_COLS, rows: SANDBOX_ROWS };
+  assert.equal(canPlaceTile(highFarTile, [], null), false, 'default 24x14 must reject far tile');
+  assert.equal(canPlaceTile(highFarTile, [], null, sandboxBounds), true, '36x22 must allow far tile');
+
+  const snap = findBestSnap({
+    wx: 32,
+    wy: 18,
+    shape: 'big_square',
+    rot: 0,
+    tiles: [],
+    bounds: sandboxBounds,
+  });
+  assert.ok(snap, 'expected valid sandbox snap');
+  assert.equal(snap.gx, 30);
+  assert.equal(snap.gy, 16);
+});
+
+test('dome stacks cleanly on big_square and bridge_arch without false overlap', () => {
+  const bigSq = { id: 1, shape: 'big_square', gx: 9, gy: 0, rot: 0 };
+  const domeOnTop = { id: 2, shape: 'dome', gx: 9, gy: 4, rot: 0 };
+  const arch = { id: 3, shape: 'bridge_arch', gx: 13, gy: 0, rot: 0 };
+  const domeOnArch = { id: 4, shape: 'dome', gx: 13, gy: 2, rot: 0 };
+  assert.equal(tilesOverlap(bigSq, domeOnTop), false);
+  assert.equal(tilesOverlap(arch, domeOnArch), false);
+  assert.equal(tilesOverlap(bigSq, arch), false);
+  const overlappingDome = { id: 5, shape: 'dome', gx: 9, gy: 3, rot: 0 };
+  assert.equal(tilesOverlap(bigSq, overlappingDome), true);
+});
+
+test('isPositionSheltered works for grounded Free-Build roofs and ignores floating ones', () => {
+  const floating = makeTiles([{ shape: 'bridge_arch', gx: 10, gy: 4 }]);
+  assert.equal(isPositionSheltered(12, floating), false, 'floating bridge_arch must not shelter');
+
+  const grounded = makeTiles([
+    { shape: 'square', gx: 10, gy: 0 },
+    { shape: 'square', gx: 12, gy: 0 },
+    { shape: 'big_square', gx: 10, gy: 2 },
+  ]);
+  assert.equal(isPositionSheltered(12, grounded), true, 'under grounded big_square must be sheltered');
+  assert.equal(isPositionSheltered(20, grounded), false, 'outside shelter must be exposed');
 });

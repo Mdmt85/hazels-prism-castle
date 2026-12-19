@@ -48,13 +48,17 @@ function polygonsIntersectStrict(polyA, polyB) {
   return true;
 }
 
-export function isInsideBounds(tile) {
+const DEFAULT_BOUNDS = { cols: GRID_COLS, rows: GRID_ROWS };
+
+export function isInsideBounds(tile, bounds = DEFAULT_BOUNDS) {
   const { w, h } = getTileSize(tile.shape, tile.rot || 0);
+  const cols = bounds?.cols ?? GRID_COLS;
+  const rows = bounds?.rows ?? GRID_ROWS;
   return (
     tile.gx >= 0 &&
     tile.gy >= 0 &&
-    tile.gx + w <= GRID_COLS &&
-    tile.gy + h <= GRID_ROWS
+    tile.gx + w <= cols &&
+    tile.gy + h <= rows
   );
 }
 
@@ -150,8 +154,8 @@ export function getMagnetLinks(candidate, tiles, ignoreId = null) {
   return links;
 }
 
-export function canPlaceTile(candidate, tiles, ignoreId = null) {
-  if (!isInsideBounds(candidate)) return false;
+export function canPlaceTile(candidate, tiles, ignoreId = null, bounds = DEFAULT_BOUNDS) {
+  if (!isInsideBounds(candidate, bounds)) return false;
   for (const other of tiles) {
     if (ignoreId !== null && other.id === ignoreId) continue;
     if (tilesOverlap(candidate, other)) return false;
@@ -178,6 +182,7 @@ export function findBestSnap({
   tiles = [],
   puzzle = null,
   ignoreId = null,
+  bounds = DEFAULT_BOUNDS,
 }) {
   const normRot = normalizeRot(rot);
   const { w, h } = getTileSize(shape, normRot);
@@ -197,7 +202,7 @@ export function findBestSnap({
       const dist = Math.hypot(wx - sb.cx, wy - sb.cy);
       if (dist <= bestSlotDist) {
         const candidate = { shape, gx: slot.gx, gy: slot.gy, rot: slotRot };
-        if (canPlaceTile(candidate, tiles, ignoreId)) {
+        if (canPlaceTile(candidate, tiles, ignoreId, bounds)) {
           bestSlot = candidate;
           bestSlotDist = dist;
         }
@@ -223,7 +228,7 @@ export function findBestSnap({
       const gx = baseGx + dx;
       const gy = baseGy + dy;
       const candidate = { shape, gx, gy, rot: normRot };
-      if (!canPlaceTile(candidate, tiles, ignoreId)) continue;
+      if (!canPlaceTile(candidate, tiles, ignoreId, bounds)) continue;
 
       const dist = Math.hypot(gx - rawGx, gy - rawGy);
       if (dist > 2.35) continue;
@@ -405,29 +410,35 @@ export function traceSunbeam(puzzle, tiles) {
   };
 }
 
+export function checkSpanShelter(cx, groundedTiles) {
+  const samples = [cx - 0.75, cx - 0.35, cx, cx + 0.35, cx + 0.75];
+  const wetXs = [];
+  for (const x of samples) {
+    let blocked = false;
+    for (const tile of groundedTiles) {
+      const hitY = rayDownHitY(x, getTilePolygon(tile));
+      if (hitY !== null && hitY > 2.0 - EPS) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) wetXs.push(x);
+  }
+  return { sheltered: wetXs.length === 0, wetXs };
+}
+
+export function isPositionSheltered(x, tiles = []) {
+  const grounded = getGroundedIds(tiles);
+  const groundedTiles = tiles.filter((t) => grounded.has(t.id));
+  return checkSpanShelter(x, groundedTiles).sheltered;
+}
+
 function evaluateRainShelter(puzzle, tiles) {
   const grounded = getGroundedIds(tiles);
   const groundedTiles = tiles.filter((t) => grounded.has(t.id));
 
-  const checkSpan = (cx) => {
-    const samples = [cx - 0.75, cx - 0.35, cx, cx + 0.35, cx + 0.75];
-    const wetXs = [];
-    for (const x of samples) {
-      let blocked = false;
-      for (const tile of groundedTiles) {
-        const hitY = rayDownHitY(x, getTilePolygon(tile));
-        if (hitY !== null && hitY > 2.0 - EPS) {
-          blocked = true;
-          break;
-        }
-      }
-      if (!blocked) wetXs.push(x);
-    }
-    return { sheltered: wetXs.length === 0, wetXs };
-  };
-
-  const pip = checkSpan(puzzle.pipX);
-  const rosie = checkSpan(puzzle.rosieX);
+  const pip = checkSpanShelter(puzzle.pipX, groundedTiles);
+  const rosie = checkSpanShelter(puzzle.rosieX, groundedTiles);
   return {
     solved: pip.sheltered && rosie.sheltered,
     shelteredPip: pip.sheltered,

@@ -16,10 +16,20 @@ import {
 import { findBlueprintMatch, getGroundedIds } from './engine.js';
 import { drawPip, drawRosie } from './characters.js';
 
-export function computeStageMetrics(viewW, viewH) {
+export function computeStageMetrics(viewW, viewH, opts = {}) {
+  const {
+    viewCols = GRID_COLS,
+    viewRows = GRID_ROWS,
+    centerGx = viewCols / 2,
+    tallTray = false,
+  } = opts;
   const portrait = viewH > viewW;
   const topSafe = viewW <= 680 ? 106 : Math.max(72, Math.min(96, viewH * 0.105));
-  const bottomSafe = portrait
+  const bottomSafe = tallTray && viewW < 1024
+    ? portrait
+      ? Math.max(182, Math.min(220, viewH * 0.21))
+      : Math.max(156, Math.min(194, viewH * 0.22))
+    : portrait
     ? Math.max(150, Math.min(188, viewH * 0.175))
     : Math.max(114, Math.min(138, viewH * 0.165));
   const sideSafe = portrait ? 12 : 28;
@@ -27,10 +37,10 @@ export function computeStageMetrics(viewW, viewH) {
   const availW = Math.max(240, viewW - sideSafe * 2);
   const availH = Math.max(220, viewH - topSafe - bottomSafe);
 
-  const unit = Math.min(availW / GRID_COLS, availH / GRID_ROWS);
-  const boardW = unit * GRID_COLS;
-  const boardH = unit * GRID_ROWS;
-  const originX = (viewW - boardW) / 2;
+  const unit = Math.min(availW / viewCols, availH / viewRows);
+  const boardW = unit * viewCols;
+  const boardH = unit * viewRows;
+  const originX = viewW / 2 - centerGx * unit;
   const groundY = viewH - bottomSafe - Math.max(0, (availH - boardH) * 0.22);
 
   return {
@@ -44,6 +54,9 @@ export function computeStageMetrics(viewW, viewH) {
     topSafe,
     bottomSafe,
     portrait,
+    viewCols,
+    viewRows,
+    centerGx,
   };
 }
 
@@ -135,6 +148,32 @@ function buildShapePath(ctx, tile, m, offsetPx = 0) {
     ctx.lineTo(x, y + h);
     ctx.closePath();
     return { x, y, w, h, archLeft, archRight, archRadius, springY };
+  }
+
+  if (shape === 'bridge_arch') {
+    const archW = w * 0.68;
+    const archLeft = x + (w - archW) / 2;
+    const archRight = archLeft + archW;
+    const archTop = y + h * 0.32;
+    const springY = y + h * 0.82;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(archRight, y + h);
+    ctx.lineTo(archRight, springY);
+    ctx.ellipse(x + w / 2, springY, archW / 2, springY - archTop, 0, 0, Math.PI, true);
+    ctx.lineTo(archLeft, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    return { x, y, w, h, archLeft, archRight, archTop, springY };
+  }
+
+  if (shape === 'dome') {
+    ctx.moveTo(x, y + h);
+    ctx.bezierCurveTo(x, y + h * 0.16, x + w * 0.25, y, x + w * 0.5, y);
+    ctx.bezierCurveTo(x + w * 0.75, y, x + w, y + h * 0.16, x + w, y + h);
+    ctx.closePath();
+    return { x, y, w, h, isDome: true };
   }
 
   if (shape === 'gothic_arch') {
@@ -398,6 +437,37 @@ export function drawTile(ctx, tile, m, opts = {}) {
     ctx.arc(x + w / 2, y + h / 2, Math.max(2, m.unit * 0.11), 0, Math.PI * 2);
     ctx.fillStyle = col.rim;
     ctx.fill();
+  } else if (tile.shape === 'big_square') {
+    // 4-quadrant Magna-Tile cathedral wall panel with inner X-ribs
+    ctx.strokeRect(x + w * 0.08, y + h * 0.08, w * 0.84, h * 0.84);
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h / 2);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.moveTo(x + w * 0.08, y + h * 0.08);
+    ctx.lineTo(x + w * 0.92, y + h * 0.92);
+    ctx.moveTo(x + w * 0.92, y + h * 0.08);
+    ctx.lineTo(x + w * 0.08, y + h * 0.92);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, Math.max(3, m.unit * 0.18), 0, Math.PI * 2);
+    ctx.fillStyle = col.rim;
+    ctx.fill();
+  } else if (tile.shape === 'bridge_arch') {
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.08, y + h * 0.18);
+    ctx.lineTo(x + w * 0.92, y + h * 0.18);
+    ctx.stroke();
+  } else if (tile.shape === 'dome') {
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x + w * 0.24, y + h);
+    ctx.quadraticCurveTo(x + w * 0.28, y + h * 0.22, x + w / 2, y);
+    ctx.moveTo(x + w * 0.76, y + h);
+    ctx.quadraticCurveTo(x + w * 0.72, y + h * 0.22, x + w / 2, y);
+    ctx.stroke();
   } else if (tile.shape === 'pillar') {
     ctx.strokeRect(x + Math.min(w, h) * 0.2, y + Math.min(w, h) * 0.2, w - Math.min(w, h) * 0.4, h - Math.min(w, h) * 0.4);
     ctx.beginPath();
@@ -417,7 +487,7 @@ export function drawTile(ctx, tile, m, opts = {}) {
       ctx.lineTo(x + w, y + h * 0.75);
     }
     ctx.stroke();
-  } else if (tile.shape === 'spire' || tile.shape === 'buttress') {
+  } else if (tile.shape === 'spire' || tile.shape === 'buttress' || tile.shape === 'flag_spire') {
     const poly = getTilePolygon(tile).map((p) => worldToScreen(p.x, p.y, m));
     const cx = (poly[0].x + poly[1].x + poly[2].x) / 3;
     const cy = (poly[0].y + poly[1].y + poly[2].y) / 3;
@@ -498,8 +568,91 @@ export function drawTile(ctx, tile, m, opts = {}) {
     drawRoseMedallion(ctx, center.x, center.y, r, nightMix, t);
   }
 
+  // Radiant 8-point Stained-Glass Star Window
+  if (tile.shape === 'star_window') {
+    const rOuter = Math.min(shapeInfo.w, shapeInfo.h) * 0.39;
+    const rInner = rOuter * 0.42;
+    ctx.save();
+    ctx.translate(center.x, center.y);
+    if (nightMix > 0.08) {
+      const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, rOuter * 1.9);
+      sg.addColorStop(0, `rgba(255, 240, 145, ${0.8 * nightMix})`);
+      sg.addColorStop(1, 'rgba(255, 220, 80, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rOuter * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const pulse = 1 + Math.sin(t * 2.8 + tile.gx) * 0.05;
+    ctx.scale(pulse, pulse);
+    ctx.beginPath();
+    for (let i = 0; i < 16; i += 1) {
+      const a = (Math.PI * i) / 8 - Math.PI / 2;
+      const rr = i % 2 === 0 ? rOuter : rInner;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    const starGrad = ctx.createRadialGradient(0, 0, rInner * 0.1, 0, 0, rOuter);
+    starGrad.addColorStop(0, '#FFFFFF');
+    starGrad.addColorStop(0.42, '#FFE870');
+    starGrad.addColorStop(1, '#F5A520');
+    ctx.fillStyle = starGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#7A4C06';
+    ctx.lineWidth = Math.max(1.5, m.unit * 0.06);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Golden finial orb on top of cathedral Dome
+  if (tile.shape === 'dome') {
+    const finR = Math.max(3.5, m.unit * 0.19);
+    const fx = shapeInfo.x + shapeInfo.w / 2;
+    const fy = shapeInfo.y - finR * 0.65;
+    ctx.save();
+    ctx.fillStyle = '#FFD347';
+    ctx.strokeStyle = '#9E680A';
+    ctx.lineWidth = Math.max(1.4, m.unit * 0.05);
+    ctx.beginPath();
+    ctx.arc(fx, fy, finR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animated royal waving pennant flag on top of Flag Spire
+  if (tile.shape === 'flag_spire') {
+    const ax = shapeInfo.x + shapeInfo.w / 2;
+    const ay = shapeInfo.y;
+    const poleH = Math.max(14, m.unit * 0.95);
+    const wave = Math.sin(t * 5.2 + tile.gx) * Math.max(2, m.unit * 0.14);
+    ctx.save();
+    ctx.strokeStyle = '#7A5226';
+    ctx.lineWidth = Math.max(2, m.unit * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ax, ay + 1);
+    ctx.lineTo(ax, ay - poleH);
+    ctx.stroke();
+    const fw = Math.max(16, m.unit * 1.15);
+    const fh = Math.max(9, m.unit * 0.56);
+    ctx.fillStyle = '#FFD347';
+    ctx.strokeStyle = '#9E680A';
+    ctx.lineWidth = Math.max(1.4, m.unit * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay - poleH);
+    ctx.quadraticCurveTo(ax + fw * 0.5, ay - poleH + wave, ax + fw, ay - poleH + fh * 0.45 + wave * 0.6);
+    ctx.quadraticCurveTo(ax + fw * 0.45, ay - poleH + fh - wave * 0.5, ax, ay - poleH + fh);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Silver magnet dots embedded along edges
-  if (tile.shape !== 'battlement') {
+  if (tile.shape !== 'battlement' && tile.shape !== 'dome') {
     drawMagnetDots(ctx, tile, m, nightMix);
   }
 
@@ -983,9 +1136,58 @@ function drawEffects(ctx, sim, m) {
   }
 }
 
+function drawReactionBurst(ctx, pos, charScale, timer, t) {
+  if (!timer || timer <= 0) return;
+  const p = Math.min(1, timer / 1.6);
+  const rise = (1 - p) * charScale * 1.15;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, p * 1.6));
+  const offsets = [
+    { ox: -0.55, oy: -2.25, kind: 'heart', col: '#FF6B93' },
+    { ox: 0.6, oy: -2.45, kind: 'star', col: '#FFD347' },
+    { ox: 0.05, oy: -2.8, kind: 'heart', col: '#FF98B4' },
+  ];
+  for (const o of offsets) {
+    const hx = pos.x + o.ox * charScale + Math.sin(t * 7 + o.ox * 5) * 4;
+    const hy = pos.y + o.oy * charScale - rise;
+    const sz = Math.max(6, charScale * 0.24);
+    ctx.fillStyle = o.col;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (o.kind === 'heart') {
+      ctx.moveTo(hx, hy + sz * 0.45);
+      ctx.bezierCurveTo(hx - sz * 1.1, hy - sz * 0.1, hx - sz * 0.9, hy - sz * 1.0, hx, hy - sz * 0.35);
+      ctx.bezierCurveTo(hx + sz * 0.9, hy - sz * 1.0, hx + sz * 1.1, hy - sz * 0.1, hx, hy + sz * 0.45);
+    } else {
+      ctx.arc(hx, hy, sz * 0.45, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function renderFrame(ctx, state, assets, sim, t) {
-  const { viewW, viewH, tiles, puzzle, evalResult, drag, nightMix, selectedShape, tileBounces, pipState, rosieState } = state;
-  const m = computeStageMetrics(viewW, viewH);
+  const {
+    viewW,
+    viewH,
+    tiles,
+    puzzle,
+    evalResult,
+    drag,
+    nightMix,
+    selectedShape,
+    tileBounces,
+    pipState,
+    rosieState,
+    viewCols = GRID_COLS,
+    viewRows = GRID_ROWS,
+    centerGx = viewCols / 2,
+    gridCols = GRID_COLS,
+    tallTray = false,
+  } = state;
+  const m = computeStageMetrics(viewW, viewH, { viewCols, viewRows, centerGx, tallTray });
 
   ctx.clearRect(0, 0, viewW, viewH);
 
@@ -1007,8 +1209,9 @@ export function renderFrame(ctx, state, assets, sim, t) {
   // Subtle ambient night fireflies floating over the meadow
   if (nightMix > 0.15) {
     ctx.save();
-    for (let i = 0; i < 12; i += 1) {
-      const fx = ((i * 2.13 + Math.sin(t * 0.7 + i) * 0.9) % GRID_COLS);
+    const fireflyCount = gridCols > 24 ? 18 : 12;
+    for (let i = 0; i < fireflyCount; i += 1) {
+      const fx = ((i * 2.13 + Math.sin(t * 0.7 + i) * 0.9) % gridCols);
       const fy = 0.6 + ((i * 1.37) % 6.2) + Math.sin(t * 1.2 + i * 2) * 0.35;
       const fp = worldToScreen(fx, fy, m);
       const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.1 + i * 1.7));
@@ -1027,7 +1230,7 @@ export function renderFrame(ctx, state, assets, sim, t) {
   ctx.save();
   const groundFade = nightMix > 0.4 ? 'rgba(255, 240, 190, 0.24)' : 'rgba(255, 250, 224, 0.56)';
   ctx.fillStyle = groundFade;
-  for (let gx = 2; gx <= GRID_COLS - 2; gx += 2) {
+  for (let gx = 0; gx <= gridCols; gx += 2) {
     const gp = worldToScreen(gx, 0, m);
     ctx.beginPath();
     ctx.arc(gp.x, gp.y + 1, Math.max(1.8, m.unit * 0.058), 0, Math.PI * 2);
@@ -1037,8 +1240,8 @@ export function renderFrame(ctx, state, assets, sim, t) {
   ctx.strokeStyle = nightMix > 0.4 ? 'rgba(255, 238, 178, 0.14)' : 'rgba(255, 252, 235, 0.32)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(m.originX + m.unit * 1.5, m.groundY + 1);
-  ctx.lineTo(m.originX + (GRID_COLS - 1.5) * m.unit, m.groundY + 1);
+  ctx.moveTo(m.originX, m.groundY + 1);
+  ctx.lineTo(m.originX + gridCols * m.unit, m.groundY + 1);
   ctx.stroke();
   ctx.restore();
 
@@ -1082,7 +1285,7 @@ export function renderFrame(ctx, state, assets, sim, t) {
   }
 
   // 7. Pip & Rosie standing on the sunlit meadow foreground
-  const charScale = Math.max(24, Math.min(48, m.unit * 1.15));
+  const charScale = Math.max(18, Math.min(48, m.unit * 1.15));
   const pipPos = worldToScreen(pipState.x, pipState.y, m);
   const rosiePos = worldToScreen(rosieState.x, rosieState.y, m);
   drawPip(ctx, {
@@ -1103,6 +1306,8 @@ export function renderFrame(ctx, state, assets, sim, t) {
     facing: rosieState.facing,
     nightGlow: nightMix,
   });
+  drawReactionBurst(ctx, pipPos, charScale, pipState.reactTimer || 0, t);
+  drawReactionBurst(ctx, rosiePos, charScale, rosieState.reactTimer || 0, t);
 
   // 8. Active magnetic snap preview + golden sparkle arcs + lifted tile
   if (drag) {
@@ -1145,4 +1350,25 @@ export function renderFrame(ctx, state, assets, sim, t) {
   drawEffects(ctx, sim, m);
 
   return m;
+}
+
+export function renderSnapshotDataUrl(state, assets, sim, t) {
+  const off = document.createElement('canvas');
+  off.width = 1200;
+  off.height = 900;
+  const offCtx = off.getContext('2d');
+  renderFrame(
+    offCtx,
+    {
+      ...state,
+      viewW: 1200,
+      viewH: 900,
+      drag: null,
+      tallTray: false,
+    },
+    assets,
+    sim,
+    t
+  );
+  return off.toDataURL('image/png');
 }

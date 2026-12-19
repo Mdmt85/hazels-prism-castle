@@ -170,3 +170,18 @@ export function playWinFanfare() {
     });
   });
 }
+
+export function playGiggle() {
+  // Playful rising chirp-giggle when Hazel taps Pip or Rosie
+  playTone({ freq: 587.33, endFreq: 783.99, duration: 0.09, type: 'sine', gain: 0.1, delay: 0 });
+  playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.11, type: 'sine', gain: 0.11, delay: 0.08 });
+  playTone({ freq: 987.77, endFreq: 1318.5, duration: 0.16, type: 'triangle', gain: 0.08, delay: 0.16 });
+}
+
+export function playShutter() {
+  // Crisp camera shutter click + warm sparkle chime
+  playClickNoise(0.16, 0, 3800);
+  playClickNoise(0.12, 0.045, 2400);
+  playTone({ freq: 1046.5, duration: 0.25, type: 'sine', gain: 0.06, delay: 0.06 });
+  playTone({ freq: 1318.5, duration: 0.3, type: 'sine', gain: 0.05, delay: 0.12 });
+}
