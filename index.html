@@ -21,30 +21,32 @@
   <div id="app">
     <canvas id="stage" aria-label="Hazel's Prism Castle building canvas"></canvas>
 
-    <!-- Top-left pill bar: Puzzle Map & Free-Build mode + compact progress stars -->
-    <div class="hud-top hud-left">
-      <div class="pill-group" role="group" aria-label="Mode">
-        <button id="btn-puzzle-map" class="hud-btn active" type="button" aria-label="Puzzles"></button>
-        <div class="pill-divider" aria-hidden="true"></div>
-        <button id="btn-free-build" class="hud-btn" type="button" aria-label="Free Build"></button>
-      </div>
-      <div id="puzzle-progress" class="progress-pill hidden" aria-label="Puzzle progress"></div>
-    </div>
-
-    <!-- Top-right pill bar: Day/Night Lantern, Weather/Marble Test popover, Undo, Clear, Mute -->
-    <div class="hud-top hud-right">
-      <button id="btn-night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
-      <div class="test-anchor">
-        <button id="btn-test-menu" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
-        <div id="test-popover" class="popover hidden" role="menu">
-          <button id="btn-test-marble" class="popover-btn" type="button" aria-label="Drop marbles"></button>
-          <button id="btn-test-rain" class="popover-btn" type="button" aria-label="Toggle rain"></button>
-          <button id="btn-test-wind" class="popover-btn" type="button" aria-label="Blow wind"></button>
+    <!-- Top floating HUD bar: flex-wraps cleanly on phones with zero overlap -->
+    <div class="hud-bar">
+      <div class="hud-group hud-left">
+        <div class="pill-group" role="group" aria-label="Mode">
+          <button id="btn-puzzle-map" class="hud-btn active" type="button" aria-label="Puzzles"></button>
+          <div class="pill-divider" aria-hidden="true"></div>
+          <button id="btn-free-build" class="hud-btn" type="button" aria-label="Free Build"></button>
         </div>
       </div>
-      <button id="btn-undo" class="hud-btn solo-pill" type="button" aria-label="Undo"></button>
-      <button id="btn-clear" class="hud-btn solo-pill danger-idle" type="button" aria-label="Clear board"></button>
-      <button id="btn-mute" class="hud-btn solo-pill compact-pill" type="button" aria-label="Sound"></button>
+
+      <div id="puzzle-progress" class="progress-pill hidden" aria-label="Puzzle progress"></div>
+
+      <div class="hud-group hud-right">
+        <button id="btn-night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
+        <div class="test-anchor">
+          <button id="btn-test-menu" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
+          <div id="test-popover" class="popover hidden" role="menu">
+            <button id="btn-test-marble" class="popover-btn" type="button" aria-label="Drop marbles"></button>
+            <button id="btn-test-rain" class="popover-btn" type="button" aria-label="Toggle rain"></button>
+            <button id="btn-test-wind" class="popover-btn" type="button" aria-label="Blow wind"></button>
+          </div>
+        </div>
+        <button id="btn-undo" class="hud-btn solo-pill" type="button" aria-label="Undo"></button>
+        <button id="btn-clear" class="hud-btn solo-pill danger-idle" type="button" aria-label="Clear board"></button>
+        <button id="btn-mute" class="hud-btn solo-pill compact-pill" type="button" aria-label="Sound"></button>
+      </div>
     </div>
 
     <!-- Sunbeam optical color mixing badge (shown only on optical puzzles) -->

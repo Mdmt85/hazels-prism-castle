@@ -18,7 +18,7 @@ import { drawPip, drawRosie } from './characters.js';
 
 export function computeStageMetrics(viewW, viewH) {
   const portrait = viewH > viewW;
-  const topSafe = Math.max(72, Math.min(96, viewH * 0.105));
+  const topSafe = viewW <= 680 ? 106 : Math.max(72, Math.min(96, viewH * 0.105));
   const bottomSafe = portrait
     ? Math.max(150, Math.min(188, viewH * 0.175))
     : Math.max(114, Math.min(138, viewH * 0.165));
