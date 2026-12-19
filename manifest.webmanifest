@@ -1,0 +1,17 @@
+{
+  "name": "Hazel's Prism Castle",
+  "short_name": "Hazel Castle",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FBF1DC",
+  "theme_color": "#FBF1DC",
+  "icons": [
+    {
+      "src": "assets/app-icon.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

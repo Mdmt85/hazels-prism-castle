@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hazel's Castle" />
+  <meta name="theme-color" content="#FBF1DC" />
+  <title>Hazel's Prism Castle</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/app-icon.jpg" />
+  <link rel="icon" type="image/jpeg" href="assets/app-icon.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="stage" aria-label="Hazel's Prism Castle building canvas"></canvas>
+
+    <!-- Top-left pill bar: Puzzle Map & Free-Build mode + compact progress stars -->
+    <div class="hud-top hud-left">
+      <div class="pill-group" role="group" aria-label="Mode">
+        <button id="btn-puzzle-map" class="hud-btn active" type="button" aria-label="Puzzles"></button>
+        <div class="pill-divider" aria-hidden="true"></div>
+        <button id="btn-free-build" class="hud-btn" type="button" aria-label="Free Build"></button>
+      </div>
+      <div id="puzzle-progress" class="progress-pill hidden" aria-label="Puzzle progress"></div>
+    </div>
+
+    <!-- Top-right pill bar: Day/Night Lantern, Weather/Marble Test popover, Undo, Clear, Mute -->
+    <div class="hud-top hud-right">
+      <button id="btn-night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
+      <div class="test-anchor">
+        <button id="btn-test-menu" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
+        <div id="test-popover" class="popover hidden" role="menu">
+          <button id="btn-test-marble" class="popover-btn" type="button" aria-label="Drop marbles"></button>
+          <button id="btn-test-rain" class="popover-btn" type="button" aria-label="Toggle rain"></button>
+          <button id="btn-test-wind" class="popover-btn" type="button" aria-label="Blow wind"></button>
+        </div>
+      </div>
+      <button id="btn-undo" class="hud-btn solo-pill" type="button" aria-label="Undo"></button>
+      <button id="btn-clear" class="hud-btn solo-pill danger-idle" type="button" aria-label="Clear board"></button>
+      <button id="btn-mute" class="hud-btn solo-pill compact-pill" type="button" aria-label="Sound"></button>
+    </div>
+
+    <!-- Sunbeam optical color mixing badge (shown only on optical puzzles) -->
+    <div id="sunbeam-badge" class="sunbeam-badge hidden" aria-hidden="true"></div>
+
+    <!-- Bottom floating cream-wood Magna-Tile tray -->
+    <div id="tile-tray" class="tray" aria-label="Tile tray">
+      <div id="tray-shapes" class="tray-shapes"></div>
+      <div class="tray-divider" aria-hidden="true"></div>
+      <button id="btn-rotate-tray" class="rotate-btn" type="button" aria-label="Rotate tile"></button>
+      <div class="tray-divider" aria-hidden="true"></div>
+      <div id="tray-colors" class="tray-colors"></div>
+    </div>
+
+    <!-- Visual zero-reading Puzzle Map Overlay (2x5 blueprint cards) -->
+    <div id="puzzle-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Castle puzzles">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div class="modal-badge" id="modal-badge-icon"></div>
+          <div class="star-counter" id="total-stars"></div>
+          <button id="btn-close-map" class="hud-btn solo-pill compact-pill" type="button" aria-label="Close"></button>
+        </div>
+        <div id="puzzle-grid" class="puzzle-grid"></div>
+      </div>
+    </div>
+
+    <!-- Victory celebration pill -->
+    <div id="win-banner" class="win-banner hidden" role="status" aria-live="polite">
+      <div class="win-stars" id="win-stars"></div>
+      <div class="win-actions">
+        <button id="btn-win-map" class="hud-btn solo-pill" type="button" aria-label="Puzzles"></button>
+        <button id="btn-win-next" class="next-btn" type="button" aria-label="Next puzzle"></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
