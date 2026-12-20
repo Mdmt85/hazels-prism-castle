@@ -59,20 +59,23 @@ export function drawPip(ctx, { x, y, scale, t, state = 'idle', facing = 1, night
   const isCheering = state === 'cheer';
   const isExcited = state === 'excited';
   const isWalking = state === 'walk';
+  const isLifted = state === 'lifted';
   const showUmbrella = state === 'umbrella';
 
   const bounce = isCheering
     ? Math.abs(Math.sin(t * 7.2)) * scale * 0.42
     : isWalking
     ? Math.abs(Math.sin(t * 9.5)) * scale * 0.18
+    : isLifted
+    ? scale * 0.25 + Math.sin(t * 8) * scale * 0.06
     : isExcited
     ? Math.abs(Math.sin(t * 5.5)) * scale * 0.16
     : Math.sin(t * 2.4) * scale * 0.03;
 
-  const wag = Math.sin(t * (isCheering || isExcited ? 14 : 5)) * (isCheering ? 0.55 : 0.25);
-  const blink = Math.sin(t * 1.15) > 0.96;
-  const armAngle = isCheering
-    ? -0.95 + Math.sin(t * 10) * 0.22
+  const wag = Math.sin(t * (isCheering || isExcited || isLifted ? 14 : 5)) * (isCheering || isLifted ? 0.55 : 0.25);
+  const blink = !isLifted && Math.sin(t * 1.15) > 0.96;
+  const armAngle = isCheering || isLifted
+    ? -0.95 + Math.sin(t * 11) * 0.24
     : isExcited
     ? -0.55 + Math.sin(t * 8) * 0.15
     : 0.12;
@@ -112,7 +115,7 @@ export function drawPip(ctx, { x, y, scale, t, state = 'idle', facing = 1, night
   ctx.restore();
 
   // Legs
-  const legStep = isWalking ? Math.sin(t * 9.5) * scale * 0.1 : 0;
+  const legStep = isWalking ? Math.sin(t * 9.5) * scale * 0.1 : isLifted ? Math.sin(t * 14) * scale * 0.12 : 0;
   for (const [lx, off] of [[-0.26, legStep], [0.22, -legStep]]) {
     ctx.fillStyle = '#4E8DD6';
     roundedRect(ctx, scale * (lx - 0.14), -scale * 0.42 + off, scale * 0.28, scale * 0.42 - off * 0.4, scale * 0.13);
@@ -224,7 +227,7 @@ export function drawPip(ctx, { x, y, scale, t, state = 'idle', facing = 1, night
   ctx.fill();
 
   // Smile
-  if (isCheering || isExcited) {
+  if (isCheering || isExcited || isLifted) {
     ctx.fillStyle = '#E86A82';
     ctx.beginPath();
     ctx.arc(0, scale * 0.18, scale * 0.14, 0, Math.PI);
@@ -251,19 +254,22 @@ export function drawRosie(ctx, { x, y, scale, t, state = 'idle', facing = -1, ni
   const isCheering = state === 'cheer';
   const isExcited = state === 'excited';
   const isWalking = state === 'walk';
+  const isLifted = state === 'lifted';
   const showUmbrella = state === 'umbrella';
 
   const bounce = isCheering
     ? Math.abs(Math.sin(t * 7.8 + 0.8)) * scale * 0.44
     : isWalking
     ? Math.abs(Math.sin(t * 9.5 + 0.6)) * scale * 0.18
+    : isLifted
+    ? scale * 0.25 + Math.sin(t * 8 + 0.5) * scale * 0.06
     : isExcited
     ? Math.abs(Math.sin(t * 5.8 + 0.5)) * scale * 0.16
     : Math.sin(t * 2.2 + 1.3) * scale * 0.03;
 
-  const blink = Math.sin(t * 0.98 + 1.8) > 0.96;
-  const armAngle = isCheering
-    ? -1.0 + Math.sin(t * 10.5 + 0.5) * 0.22
+  const blink = !isLifted && Math.sin(t * 0.98 + 1.8) > 0.96;
+  const armAngle = isCheering || isLifted
+    ? -1.0 + Math.sin(t * 11 + 0.5) * 0.24
     : isExcited
     ? -0.5 + Math.sin(t * 8) * 0.15
     : 0.14;
@@ -305,7 +311,7 @@ export function drawRosie(ctx, { x, y, scale, t, state = 'idle', facing = -1, ni
   ctx.lineWidth = lw;
 
   // Legs
-  const legStep = isWalking ? Math.sin(t * 9.5 + 0.6) * scale * 0.1 : 0;
+  const legStep = isWalking ? Math.sin(t * 9.5 + 0.6) * scale * 0.1 : isLifted ? Math.sin(t * 14 + 0.8) * scale * 0.12 : 0;
   for (const [lx, off] of [[-0.25, legStep], [0.21, -legStep]]) {
     ctx.fillStyle = '#F29EB2';
     roundedRect(ctx, scale * (lx - 0.13), -scale * 0.4 + off, scale * 0.26, scale * 0.4 - off * 0.4, scale * 0.12);
@@ -446,7 +452,7 @@ export function drawRosie(ctx, { x, y, scale, t, state = 'idle', facing = -1, ni
   ctx.fill();
 
   // Happy smile
-  if (isCheering || isExcited) {
+  if (isCheering || isExcited || isLifted) {
     ctx.fillStyle = '#DF5B7B';
     ctx.beginPath();
     ctx.arc(0, scale * 0.26, scale * 0.11, 0, Math.PI);

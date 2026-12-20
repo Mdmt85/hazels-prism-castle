@@ -1,6 +1,6 @@
 // Crisp inline SVG icons for the zero-reading cream-wood iPad HUD & tile tray.
 
-import { COLORS, getTileSize } from './config.js';
+import { COLORS, getTilePolygon, getTileSize } from './config.js';
 
 export function uiIcon(name) {
   switch (name) {
@@ -150,17 +150,45 @@ export function uiIcon(name) {
       return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
         <path d="M24 8v21M14 21l10 10 10-10M10 38h28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
+    case 'flip':
+      return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <path d="M24 8v32" stroke="#7A5226" stroke-width="2.6" stroke-dasharray="4 4" stroke-linecap="round"/>
+        <path d="M8 24l11-9v18z" fill="#5BA4F8" stroke="#2D5A92" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M40 24L29 15v18z" fill="#F5B727" stroke="#9E680A" stroke-width="2.2" stroke-linejoin="round"/>
+      </svg>`;
+    case 'catCastle':
+      return `<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true">
+        <path d="M8 40V18h6v-5h6v5h8v-5h6v5h6v22H29V30a5 5 0 0 0-10 0v10z" fill="#A985FF" stroke="#4F328A" stroke-width="2.6" stroke-linejoin="round"/>
+      </svg>`;
+    case 'catTriangles':
+      return `<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true">
+        <polygon points="24,8 42,38 6,38" fill="#F8C136" stroke="#8C5D0A" stroke-width="2.8" stroke-linejoin="round"/>
+        <polygon points="24,18 33,34 15,34" fill="#FFF0A8" opacity="0.7"/>
+      </svg>`;
+    case 'catRube':
+      return `<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true">
+        <path d="M7 14Q12 32 34 34" fill="none" stroke="#26C2C2" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="15" cy="14" r="6" fill="#FF6B8A" stroke="#78283B" stroke-width="2"/>
+        <circle cx="36" cy="34" r="6.5" fill="#FFD347" stroke="#8F5F0A" stroke-width="2"/>
+      </svg>`;
+    case 'sweepMarbles':
+      return `<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+        <circle cx="18" cy="24" r="9" fill="#FF6B8A" stroke="#7A2A3B" stroke-width="2.2"/>
+        <circle cx="31" cy="27" r="7" fill="#4FA4FF" stroke="#234B80" stroke-width="2.2"/>
+        <path d="M12 12l24 24M36 12L12 36" stroke="#C84657" stroke-width="4" stroke-linecap="round"/>
+      </svg>`;
     default:
       return '';
   }
 }
 
-export function tileTrayIcon(shape, colorKey = 'ruby', rot = 0) {
+export function tileTrayIcon(shape, colorKey = 'ruby', rot = 0, flipX = false) {
   const c = COLORS[colorKey] || COLORS.ruby;
   const fill = c.fillSolid;
   const light = c.light;
   const deep = c.deep;
   const rim = c.rim;
+  const tf = `transform:rotate(${rot}deg)${flipX ? ' scaleX(-1)' : ''}`;
 
   switch (shape) {
     case 'square':
@@ -195,10 +223,60 @@ export function tileTrayIcon(shape, colorKey = 'ruby', rot = 0) {
         <line x1="28" y1="12" x2="28" y2="46" stroke="${rim}" stroke-width="1.5" opacity="0.65"/>
       </svg>`;
     case 'buttress':
-      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="transform:rotate(${rot}deg)">
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="${tf}">
         <polygon points="8,7 50,49 8,49" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
         <polygon points="14,19 39,44 14,44" fill="${light}" fill-opacity="0.34" stroke="${rim}" stroke-width="1.8" stroke-linejoin="round"/>
         <line x1="14" y1="44" x2="27" y2="31" stroke="${rim}" stroke-width="1.4" opacity="0.6"/>
+      </svg>`;
+    case 'half_rect':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="transform:rotate(${rot}deg)">
+        <rect x="6" y="17" width="44" height="22" rx="4" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3"/>
+        <line x1="28" y1="19" x2="28" y2="37" stroke="${rim}" stroke-width="1.8" opacity="0.7"/>
+      </svg>`;
+    case 'equi_tri':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="transform:rotate(${rot}deg)">
+        <polygon points="28,9 50,47 6,47" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <polygon points="28,18 42,42 14,42" fill="${light}" fill-opacity="0.34" stroke="${rim}" stroke-width="1.6" stroke-linejoin="round"/>
+      </svg>`;
+    case 'long_ramp':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="${tf}">
+        <polygon points="5,18 51,42 5,42" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <line x1="12" y1="36" x2="36" y2="36" stroke="${rim}" stroke-width="1.6" opacity="0.7"/>
+      </svg>`;
+    case 'trapezoid':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="transform:rotate(${rot}deg)">
+        <polygon points="15,15 41,15 51,43 5,43" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <polygon points="19,21 37,21 43,38 13,38" fill="${light}" fill-opacity="0.3" stroke="${rim}" stroke-width="1.6" stroke-linejoin="round"/>
+      </svg>`;
+    case 'diamond':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="transform:rotate(${rot}deg)">
+        <polygon points="28,5 50,28 28,51 6,28" fill="${fill}" fill-opacity="0.84" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <line x1="28" y1="9" x2="28" y2="47" stroke="${rim}" stroke-width="1.5" opacity="0.65"/>
+        <line x1="10" y1="28" x2="46" y2="28" stroke="${rim}" stroke-width="1.5" opacity="0.65"/>
+      </svg>`;
+    case 'quarter_pipe':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true" style="${tf}">
+        <path d="M8 8v40h40Q20 46 8 8z" fill="${fill}" fill-opacity="0.86" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M12 15Q21 41 43 44" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>`;
+    case 'bumper':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <circle cx="28" cy="28" r="20" fill="${fill}" fill-opacity="0.86" stroke="${deep}" stroke-width="3"/>
+        <circle cx="28" cy="28" r="13" fill="#FFE66D" stroke="#A66E08" stroke-width="2.4"/>
+        <path d="M28 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FFFFFF"/>
+      </svg>`;
+    case 'spinner':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <rect x="23" y="6" width="10" height="44" rx="5" fill="${fill}" stroke="${deep}" stroke-width="2.4"/>
+        <rect x="6" y="23" width="44" height="10" rx="5" fill="${fill}" stroke="${deep}" stroke-width="2.4"/>
+        <circle cx="28" cy="28" r="7" fill="#FFE66D" stroke="#9E680A" stroke-width="2.4"/>
+      </svg>`;
+    case 'chime_bell':
+      return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
+        <line x1="8" y1="10" x2="48" y2="10" stroke="${deep}" stroke-width="5" stroke-linecap="round"/>
+        <line x1="28" y1="10" x2="28" y2="18" stroke="#9E680A" stroke-width="2.6"/>
+        <path d="M18 32a10 10 0 0 1 20 0l4 9H14l4-9z" fill="${fill}" stroke="${deep}" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="28" cy="43" r="3.8" fill="#FFE66D" stroke="#9E680A" stroke-width="1.8"/>
       </svg>`;
     case 'gothic_arch':
       return `<svg viewBox="0 0 56 56" width="44" height="44" aria-hidden="true">
@@ -384,17 +462,6 @@ export function renderBuildPreviewSvg(tiles = []) {
       if (s.shape === 'dome') {
         return `<path d="M${x},${y + sz.h} Q${x},${y} ${x + sz.w / 2},${y} T${x + sz.w},${y + sz.h} z" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
       }
-      if (s.shape === 'buttress') {
-        const pts =
-          s.rot === 270
-            ? `${x},${y + sz.h} ${x + sz.w},${y + sz.h} ${x + sz.w},${y}`
-            : s.rot === 90
-            ? `${x},${y} ${x + sz.w},${y} ${x},${y + sz.h}`
-            : s.rot === 180
-            ? `${x},${y} ${x + sz.w},${y} ${x + sz.w},${y + sz.h}`
-            : `${x},${y + sz.h} ${x + sz.w},${y + sz.h} ${x},${y}`;
-        return `<polygon points="${pts}" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
-      }
       if (s.shape === 'battlement') {
         return `<path d="M${x},${y} h0.55 v0.55 h0.25 v-0.55 h0.4 v0.55 h0.25 v-0.55 h0.55 v${sz.h} h-${sz.w} z" fill="${col}" stroke="#4E3B2B" stroke-width="0.2"/>`;
       }
@@ -411,6 +478,19 @@ export function renderBuildPreviewSvg(tiles = []) {
       }
       if (s.shape === 'bridge_arch') {
         return `<path d="M${x},${y} h${sz.w} v${sz.h} h-0.7 v-0.5 a1.3,1.1 0 0 0 -2.6,0 v0.5 h-0.7 z" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
+      }
+      if (s.shape === 'bumper') {
+        return `<circle cx="${x + sz.w / 2}" cy="${y + sz.h / 2}" r="0.85" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/><circle cx="${x + sz.w / 2}" cy="${y + sz.h / 2}" r="0.4" fill="#FFE66D"/>`;
+      }
+      if (s.shape === 'spinner') {
+        return `<rect x="${x + 0.8}" y="${y + 0.15}" width="0.4" height="1.7" rx="0.2" fill="${col}" stroke="#4E3B2B" stroke-width="0.14"/><rect x="${x + 0.15}" y="${y + 0.8}" width="1.7" height="0.4" rx="0.2" fill="${col}" stroke="#4E3B2B" stroke-width="0.14"/><circle cx="${x + 1}" cy="${y + 1}" r="0.32" fill="#FFE66D"/>`;
+      }
+      if (s.shape === 'chime_bell') {
+        return `<line x1="${x}" y1="${y}" x2="${x + 2}" y2="${y}" stroke="#4E3B2B" stroke-width="0.28"/><path d="M${x + 0.45},${y + 1.45} Q${x + 1},${y + 0.3} ${x + 1.55},${y + 1.45} z" fill="${col}" stroke="#4E3B2B" stroke-width="0.18"/>`;
+      }
+      if (s.shape === 'equi_tri' || s.shape === 'long_ramp' || s.shape === 'trapezoid' || s.shape === 'diamond' || s.shape === 'quarter_pipe' || s.shape === 'buttress' || (s.shape === 'spire' && (s.rot || 0) % 90 !== 0)) {
+        const poly = getTilePolygon(s).map((p) => `${p.x - minX + pad},${maxY + pad - p.y}`).join(' ');
+        return `<polygon points="${poly}" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
       }
       return `<rect x="${x}" y="${y}" width="${sz.w}" height="${sz.h}" rx="0.16" fill="${col}" stroke="#4E3B2B" stroke-width="0.22"/>`;
     })

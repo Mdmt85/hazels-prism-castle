@@ -2,11 +2,11 @@
 // HUD rendering, persistence, and 60fps animation loop for Hazel's Prism Castle.
 
 import {
-  ALL_SHAPES_ORDER,
   COLOR_ORDER,
   COLORS,
   GRID_COLS,
   GRID_ROWS,
+  SANDBOX_CATEGORIES,
   SANDBOX_COLS,
   SANDBOX_ROWS,
   SHAPE_ORDER,
@@ -20,6 +20,8 @@ import {
   canPlaceTile,
   evaluatePuzzle,
   findBestSnap,
+  findCharacterLanding,
+  isCharacterSupported,
   isPositionSheltered,
 } from './engine.js';
 import { PUZZLES } from './puzzles.js';
@@ -43,6 +45,7 @@ import {
   renderFrame,
   renderSnapshotDataUrl,
   screenToWorld,
+  worldToScreen,
 } from './renderer.js';
 import {
   puzzleMiniPreview,
@@ -86,9 +89,16 @@ const STARTER_PALACE_TILES = [
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
 const tileTrayEl = document.getElementById('tile-tray');
+const trayCategoriesEl = document.getElementById('tray-categories');
 const trayShapesEl = document.getElementById('tray-shapes');
 const trayColorsEl = document.getElementById('tray-colors');
 const btnRotateTray = document.getElementById('btn-rotate-tray');
+const btnFlipTray = document.getElementById('btn-flip-tray');
+const tileActionsEl = document.getElementById('tile-actions');
+const btnActRotate = document.getElementById('btn-act-rotate');
+const btnActFlip = document.getElementById('btn-act-flip');
+const btnActPaint = document.getElementById('btn-act-paint');
+const btnActDelete = document.getElementById('btn-act-delete');
 const btnPuzzleMap = document.getElementById('btn-puzzle-map');
 const btnFreeBuild = document.getElementById('btn-free-build');
 const puzzleProgressEl = document.getElementById('puzzle-progress');
@@ -100,6 +110,7 @@ const btnNight = document.getElementById('btn-night');
 const btnTestMenu = document.getElementById('btn-test-menu');
 const testPopover = document.getElementById('test-popover');
 const btnTestMarble = document.getElementById('btn-test-marble');
+const btnClearMarbles = document.getElementById('btn-clear-marbles');
 const btnTestRain = document.getElementById('btn-test-rain');
 const btnTestWind = document.getElementById('btn-test-wind');
 const btnUndo = document.getElementById('btn-undo');
@@ -157,7 +168,10 @@ let undoStack = [];
 let nextId = 1;
 let selectedShape = 'square';
 let selectedColor = 'ruby';
+let activeCategory = 'castle';
 let trayRot = 0;
+let trayFlipX = false;
+let selectedTileId = null;
 let nightTarget = 0;
 let nightMix = 0;
 let sandboxZoomedOut = false;
@@ -165,6 +179,8 @@ let viewColsCur = GRID_COLS;
 let viewRowsCur = GRID_ROWS;
 let centerGxCur = GRID_COLS / 2;
 let drag = null;
+let dropperDrag = null;
+let charDrag = null;
 let evalResult = { solved: false };
 let puzzleSolvedFlag = false;
 let clearArmed = false;
@@ -177,14 +193,17 @@ let lastFrameMs = performance.now();
 const tileBounces = new Map();
 
 // Character visual state
-const pipState = { x: 6.5, y: 0, anim: 'idle', facing: 1, reactTimer: 0 };
-const rosieState = { x: 17.5, y: 0, anim: 'idle', facing: -1, reactTimer: 0 };
+const pipState = { x: 6.5, y: 0, vy: 0, anim: 'idle', facing: 1, reactTimer: 0, placed: false };
+const rosieState = { x: 17.5, y: 0, vy: 0, anim: 'idle', facing: -1, reactTimer: 0, placed: false };
 let lastMetrics = computeStageMetrics(viewW, viewH);
 
 function activeBounds() {
-  return mode === 'sandbox'
-    ? { cols: SANDBOX_COLS, rows: SANDBOX_ROWS }
-    : { cols: GRID_COLS, rows: GRID_ROWS };
+  const baseCols = mode === 'sandbox' ? SANDBOX_COLS : GRID_COLS;
+  const baseRows = mode === 'sandbox' ? SANDBOX_ROWS : GRID_ROWS;
+  return {
+    cols: baseCols,
+    rows: Math.max(baseRows, lastMetrics.visibleRows || baseRows),
+  };
 }
 
 function loadPersistence() {
@@ -285,12 +304,17 @@ function syncHudIcons() {
   btnNight.innerHTML = uiIcon('lantern');
   btnTestMenu.innerHTML = uiIcon('test');
   btnTestMarble.innerHTML = uiIcon('marble');
+  btnClearMarbles.innerHTML = uiIcon('sweepMarbles');
   btnTestRain.innerHTML = uiIcon('rain');
   btnTestWind.innerHTML = uiIcon('wind');
   btnUndo.innerHTML = uiIcon('undo');
   btnClear.innerHTML = uiIcon('clear');
   btnMute.innerHTML = isMuted() ? uiIcon('soundOff') : uiIcon('soundOn');
   btnRotateTray.innerHTML = uiIcon('rotate');
+  btnFlipTray.innerHTML = uiIcon('flip');
+  btnActRotate.innerHTML = uiIcon('rotate');
+  btnActFlip.innerHTML = uiIcon('flip');
+  btnActDelete.innerHTML = uiIcon('clear');
   btnCloseMap.innerHTML = uiIcon('close');
   btnWinMap.innerHTML = uiIcon('puzzle');
   btnWinNext.innerHTML = uiIcon('next');
@@ -307,12 +331,69 @@ function syncHudIcons() {
   btnCloseSnapshot.innerHTML = uiIcon('close');
 }
 
+function updateActPaintDot() {
+  const c = COLORS[selectedColor] || COLORS.ruby;
+  btnActPaint.innerHTML = `<span class="paint-dot" style="background:radial-gradient(circle at 35% 30%, ${c.light}, ${c.fillSolid})"></span>`;
+}
+
+function positionTileActions() {
+  if (selectedTileId === null || drag || charDrag || dropperDrag) {
+    tileActionsEl.classList.add('hidden');
+    return;
+  }
+  const tile = tiles.find((t) => t.id === selectedTileId);
+  if (!tile) {
+    selectedTileId = null;
+    tileActionsEl.classList.add('hidden');
+    return;
+  }
+  const def = SHAPES[tile.shape];
+  btnActRotate.classList.toggle('hidden', !def?.rotatable);
+  btnActFlip.classList.toggle('hidden', !def?.flippable);
+  updateActPaintDot();
+
+  const b = getTileBounds(tile);
+  const topPt = worldToScreen(b.cx, b.y2, lastMetrics);
+  const x = Math.max(96, Math.min(viewW - 96, topPt.x));
+  const y = Math.max(lastMetrics.topSafe + 54, Math.min(viewH - lastMetrics.bottomSafe - 10, topPt.y - 12));
+  tileActionsEl.style.left = `${x}px`;
+  tileActionsEl.style.top = `${y}px`;
+  tileActionsEl.classList.remove('hidden');
+}
+
 function renderTray() {
   const puzzle = currentPuzzle();
-  const shapeList = mode === 'sandbox' ? ALL_SHAPES_ORDER : SHAPE_ORDER;
-  tileTrayEl.classList.toggle('sandbox-tray', mode === 'sandbox');
+  const isSandbox = mode === 'sandbox';
+  trayCategoriesEl.classList.toggle('hidden', !isSandbox);
+  tileTrayEl.classList.toggle('sandbox-tray', isSandbox);
+
+  let shapeList = SHAPE_ORDER;
+  if (isSandbox) {
+    trayCategoriesEl.innerHTML = '';
+    for (const cat of SANDBOX_CATEGORIES) {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.className = 'cat-tab' + (activeCategory === cat.id ? ' active' : '');
+      tb.dataset.cat = cat.id;
+      tb.setAttribute('aria-label', cat.label);
+      tb.innerHTML = uiIcon(cat.icon);
+      tb.addEventListener('click', () => {
+        unlockAudio();
+        activeCategory = cat.id;
+        selectedShape = cat.shapes[0];
+        trayRot = 0;
+        trayFlipX = false;
+        playRotate();
+        renderTray();
+      });
+      trayCategoriesEl.appendChild(tb);
+    }
+    const foundCat = SANDBOX_CATEGORIES.find((c) => c.id === activeCategory) || SANDBOX_CATEGORIES[0];
+    shapeList = foundCat.shapes;
+  }
+
   if (!shapeList.includes(selectedShape)) {
-    selectedShape = 'square';
+    selectedShape = shapeList[0];
   }
   const allowedColors = puzzle?.allowedColors || COLOR_ORDER;
   if (!allowedColors.includes(selectedColor)) {
@@ -320,6 +401,7 @@ function renderTray() {
   }
 
   trayShapesEl.innerHTML = '';
+  trayShapesEl.classList.toggle('count-6', shapeList.length === 6);
   for (const key of shapeList) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -327,12 +409,14 @@ function renderTray() {
     btn.dataset.shape = key;
     btn.setAttribute('aria-label', SHAPES[key].label);
     const rotForIcon = SHAPES[key].rotatable ? trayRot : 0;
-    btn.innerHTML = tileTrayIcon(key, selectedColor, rotForIcon);
+    const flipForIcon = SHAPES[key].flippable ? trayFlipX : false;
+    btn.innerHTML = tileTrayIcon(key, selectedColor, rotForIcon, flipForIcon);
     btn.addEventListener('pointerdown', (e) => onTrayShapePointerDown(e, key));
     trayShapesEl.appendChild(btn);
   }
 
   btnRotateTray.disabled = !SHAPES[selectedShape]?.rotatable;
+  btnFlipTray.disabled = !SHAPES[selectedShape]?.flippable;
 
   trayColorsEl.innerHTML = '';
   for (const cKey of COLOR_ORDER) {
@@ -352,6 +436,7 @@ function renderTray() {
       selectedColor = cKey;
       playRotate();
       renderTray();
+      updateActPaintDot();
     });
     trayColorsEl.appendChild(sw);
   }
@@ -437,7 +522,11 @@ function positionCharactersForMode() {
     rosieState.x = 24.6;
   }
   pipState.y = 0;
+  pipState.vy = 0;
+  pipState.placed = false;
   rosieState.y = 0;
+  rosieState.vy = 0;
+  rosieState.placed = false;
   pipState.facing = 1;
   rosieState.facing = -1;
 }
@@ -446,7 +535,7 @@ function checkAutoZoomForTiles() {
   if (mode !== 'sandbox' || sandboxZoomedOut) return;
   for (const t of tiles) {
     const b = getTileBounds(t);
-    if (b.x1 < 7 || b.x2 > 29 || b.y2 > 12) {
+    if (b.x1 < 7 || b.x2 > 29 || b.y2 > Math.max(14, (lastMetrics.visibleRows || 14) - 1)) {
       sandboxZoomedOut = true;
       btnZoom.innerHTML = uiIcon('zoomIn');
       btnZoom.classList.add('active-zoom');
@@ -521,6 +610,7 @@ function saveCurrentToGallery() {
       gx: t.gx,
       gy: t.gy,
       rot: t.rot || 0,
+      flipX: Boolean(t.flipX),
     })),
   };
   gallery.unshift(entry);
@@ -544,7 +634,10 @@ function loadGallerySlot(slotId) {
     gx: t.gx,
     gy: t.gy,
     rot: t.rot || 0,
+    flipX: Boolean(t.flipX),
   }));
+  selectedTileId = null;
+  tileActionsEl.classList.add('hidden');
   sandboxZoomedOut = false;
   btnZoom.innerHTML = uiIcon('zoomOut');
   btnZoom.classList.remove('active-zoom');
@@ -626,8 +719,9 @@ function loadPuzzle(idx) {
   btnZoom.innerHTML = uiIcon('zoomOut');
   btnZoom.classList.remove('active-zoom');
   winBannerEl.classList.add('hidden');
-  sim.marbles = [];
-  sim.confetti = [];
+  selectedTileId = null;
+  tileActionsEl.classList.add('hidden');
+  sim.clearTransients();
   sim.setRain(PUZZLES[currentPuzzleIndex].type === 'rain');
   btnTestRain.classList.toggle('active', sim.rainActive);
   btnPuzzleMap.classList.add('active');
@@ -645,8 +739,9 @@ function enterSandbox() {
   undoStack = [];
   puzzleSolvedFlag = false;
   winBannerEl.classList.add('hidden');
-  sim.marbles = [];
-  sim.confetti = [];
+  selectedTileId = null;
+  tileActionsEl.classList.add('hidden');
+  sim.clearTransients();
   sim.setRain(false);
   btnTestRain.classList.remove('active');
   btnFreeBuild.classList.add('active');
@@ -674,7 +769,10 @@ function pointInPoly(px, py, poly) {
 function hitTestTile(wx, wy) {
   for (let i = tiles.length - 1; i >= 0; i -= 1) {
     const tile = tiles[i];
-    if (pointInPoly(wx, wy, getTilePolygon(tile))) {
+    if (tile.shape === 'bumper' || tile.shape === 'spinner' || tile.shape === 'chime_bell') {
+      const b = getTileBounds(tile);
+      if (wx >= b.x1 && wx <= b.x2 && wy >= b.y1 && wy <= b.y2) return tile;
+    } else if (pointInPoly(wx, wy, getTilePolygon(tile))) {
       return tile;
     }
   }
@@ -712,10 +810,12 @@ function updateDragSnap(clientX, clientY, pointerType) {
       wy: w.y,
       shape: drag.shape,
       rot: drag.rot,
+      flipX: drag.flipX,
       tiles,
       puzzle: currentPuzzle(),
       ignoreId: drag.existingId,
       bounds: activeBounds(),
+      allowLayering: mode === 'sandbox',
     });
   }
 }
@@ -729,6 +829,9 @@ function onTrayShapePointerDown(e, shapeKey) {
   renderTray();
 
   const rot = SHAPES[shapeKey].rotatable ? trayRot : 0;
+  const flipX = SHAPES[shapeKey].flippable ? trayFlipX : false;
+  selectedTileId = null;
+  tileActionsEl.classList.add('hidden');
   const w = screenToWorld(e.clientX, e.clientY - pointerLiftPx(e), lastMetrics);
   drag = {
     pointerId: e.pointerId,
@@ -738,6 +841,7 @@ function onTrayShapePointerDown(e, shapeKey) {
     shape: shapeKey,
     color: selectedColor,
     rot,
+    flipX,
     wx: w.x,
     wy: w.y,
     startX: e.clientX,
@@ -756,18 +860,48 @@ function onCanvasPointerDown(e) {
   testPopover.classList.add('hidden');
 
   const w = screenToWorld(e.clientX, e.clientY, lastMetrics);
+
+  // 1. Draggable / tappable sky Marble Dropper!
+  if (sim.dropper.active && Math.hypot(w.x - sim.dropper.x, w.y - sim.dropper.y) <= 1.35) {
+    selectedTileId = null;
+    tileActionsEl.classList.add('hidden');
+    dropperDrag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+    canvas.setPointerCapture?.(e.pointerId);
+    return;
+  }
+
+  // 2. Draggable / tappable Pip & Rosie!
+  const hitPip = Math.hypot(w.x - pipState.x, w.y - (pipState.y + 1.0)) <= 1.45;
+  const hitRosie = Math.hypot(w.x - rosieState.x, w.y - (rosieState.y + 1.0)) <= 1.45;
+  if (hitPip || hitRosie) {
+    const who = hitPip ? 'pip' : 'rosie';
+    selectedTileId = null;
+    tileActionsEl.classList.add('hidden');
+    playPickup();
+    charDrag = {
+      who,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      wx: w.x,
+      wy: w.y,
+      landing: findCharacterLanding(w.x, w.y, tiles, activeBounds()),
+    };
+    canvas.setPointerCapture?.(e.pointerId);
+    return;
+  }
+
+  // 3. Placed Magna-Tiles
   const hit = hitTestTile(w.x, w.y);
   if (!hit) {
-    // Interactive tap on Pip or Rosie!
-    if (Math.hypot(w.x - pipState.x, w.y - (pipState.y + 1.0)) <= 1.45) {
-      pipState.reactTimer = 1.6;
-      playGiggle();
-      sim.spawnSnapBurst(pipState.x, pipState.y + 1.8, 'sapphire', 8);
-    } else if (Math.hypot(w.x - rosieState.x, w.y - (rosieState.y + 1.0)) <= 1.45) {
-      rosieState.reactTimer = 1.6;
-      playGiggle();
-      sim.spawnSnapBurst(rosieState.x, rosieState.y + 1.8, 'ruby', 8);
-    }
+    selectedTileId = null;
+    tileActionsEl.classList.add('hidden');
     return;
   }
 
@@ -780,6 +914,7 @@ function onCanvasPointerDown(e) {
     shape: hit.shape,
     color: hit.color,
     rot: hit.rot || 0,
+    flipX: Boolean(hit.flipX),
     wx: w.x,
     wy: w.y,
     startX: e.clientX,
@@ -793,6 +928,35 @@ function onCanvasPointerDown(e) {
 }
 
 function onGlobalPointerMove(e) {
+  if (dropperDrag && e.pointerId === dropperDrag.pointerId) {
+    e.preventDefault();
+    if (!dropperDrag.moved && Math.hypot(e.clientX - dropperDrag.startX, e.clientY - dropperDrag.startY) >= 8) {
+      dropperDrag.moved = true;
+    }
+    if (dropperDrag.moved) {
+      const w = screenToWorld(e.clientX, e.clientY, lastMetrics);
+      sim.moveDropper(w.x, w.y, activeBounds());
+    }
+    return;
+  }
+
+  if (charDrag && e.pointerId === charDrag.pointerId) {
+    e.preventDefault();
+    if (!charDrag.moved && Math.hypot(e.clientX - charDrag.startX, e.clientY - charDrag.startY) >= 10) {
+      charDrag.moved = true;
+    }
+    if (charDrag.moved) {
+      const w = screenToWorld(e.clientX, e.clientY, lastMetrics);
+      const st = charDrag.who === 'pip' ? pipState : rosieState;
+      st.x = w.x;
+      st.y = Math.max(0, w.y - 0.8);
+      st.vy = 0;
+      st.anim = 'lifted';
+      charDrag.landing = findCharacterLanding(w.x, w.y - 0.6, tiles, activeBounds());
+    }
+    return;
+  }
+
   if (!drag || e.pointerId !== drag.pointerId) return;
   e.preventDefault();
   const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
@@ -805,57 +969,46 @@ function onGlobalPointerMove(e) {
 }
 
 function onGlobalPointerUp(e) {
+  if (dropperDrag && e.pointerId === dropperDrag.pointerId) {
+    const activeDrop = dropperDrag;
+    dropperDrag = null;
+    if (!activeDrop.moved) {
+      sim.dropFromDropper(activeBounds(), 3);
+      playSnap('turquoise', false);
+    }
+    return;
+  }
+
+  if (charDrag && e.pointerId === charDrag.pointerId) {
+    const activeCh = charDrag;
+    charDrag = null;
+    const st = activeCh.who === 'pip' ? pipState : rosieState;
+    if (!activeCh.moved) {
+      st.reactTimer = 1.6;
+      playGiggle();
+      sim.spawnSnapBurst(st.x, st.y + 1.8, activeCh.who === 'pip' ? 'sapphire' : 'ruby', 8);
+    } else if (activeCh.landing) {
+      st.x = activeCh.landing.x;
+      st.y = activeCh.landing.y;
+      st.vy = 0;
+      st.placed = true;
+      st.reactTimer = 0.9;
+      playSnap(activeCh.who === 'pip' ? 'sapphire' : 'ruby', false);
+      sim.spawnSnapBurst(st.x, st.y + 0.4, activeCh.who === 'pip' ? 'sapphire' : 'ruby', 8);
+    }
+    return;
+  }
+
   if (!drag || e.pointerId !== drag.pointerId) return;
   const active = drag;
   drag = null;
   tileTrayEl.classList.remove('recycle-hot');
 
-  // Short tap on an existing tile: rotate if rotatable, else repaint to active jewel color!
+  // Short tap on an existing tile: open Floating Action Halo (Turn / Flip / Paint / Delete)!
   if (!active.fromTray && !active.moved && active.origTile) {
-    const idx = tiles.findIndex((t) => t.id === active.existingId);
-    if (idx !== -1) {
-      const target = tiles[idx];
-      if (SHAPES[target.shape].rotatable) {
-        const nextRot = normalizeRot((target.rot || 0) + 90);
-        const sz = getTileSize(target.shape, nextRot);
-        const oldSz = getTileSize(target.shape, target.rot || 0);
-        const cand = {
-          ...target,
-          rot: nextRot,
-          gx: Math.round(target.gx + (oldSz.w - sz.w) / 2),
-          gy: Math.max(0, target.gy),
-        };
-        const snap = canPlaceTile(cand, tiles, target.id, activeBounds())
-          ? cand
-          : findBestSnap({
-              wx: target.gx + oldSz.w / 2,
-              wy: target.gy + oldSz.h / 2,
-              shape: target.shape,
-              rot: nextRot,
-              tiles,
-              puzzle: currentPuzzle(),
-              ignoreId: target.id,
-              bounds: activeBounds(),
-            });
-        if (snap) {
-          pushUndo();
-          tiles[idx] = { ...target, gx: snap.gx, gy: snap.gy, rot: snap.rot };
-          tileBounces.set(target.id, timeSec);
-          playRotate();
-          saveSandbox();
-          refreshEvaluation(true);
-        }
-      } else {
-        pushUndo();
-        tiles[idx] = { ...target, color: selectedColor };
-        tileBounces.set(target.id, timeSec);
-        playSnap(selectedColor, false);
-        const b = getTileBounds(tiles[idx]);
-        sim.spawnSnapBurst(b.cx, b.cy, selectedColor, 8);
-        saveSandbox();
-        refreshEvaluation(true);
-      }
-    }
+    selectedTileId = active.existingId;
+    positionTileActions();
+    playPickup();
     return;
   }
 
@@ -863,6 +1016,7 @@ function onGlobalPointerUp(e) {
   if (active.existingId !== null && active.overTray) {
     pushUndo();
     tiles = tiles.filter((t) => t.id !== active.existingId);
+    if (selectedTileId === active.existingId) selectedTileId = null;
     playRecycle();
     saveSandbox();
     refreshEvaluation(true);
@@ -880,7 +1034,9 @@ function onGlobalPointerUp(e) {
           gx: active.snap.gx,
           gy: active.snap.gy,
           rot: active.snap.rot,
+          flipX: Boolean(active.snap.flipX),
         };
+        selectedTileId = tiles[idx].id;
         tileBounces.set(tiles[idx].id, timeSec);
         const b = getTileBounds(tiles[idx]);
         sim.spawnSnapBurst(b.cx, b.cy, tiles[idx].color, 12);
@@ -894,6 +1050,7 @@ function onGlobalPointerUp(e) {
         gx: active.snap.gx,
         gy: active.snap.gy,
         rot: active.snap.rot,
+        flipX: Boolean(active.snap.flipX),
       };
       tiles.push(newTile);
       tileBounces.set(newTile.id, timeSec);
@@ -935,68 +1092,72 @@ function updateCharacterAnims(dt) {
     puzzleSolvedFlag ||
     (sim.windTimer > 0.2 && tiles.length > 0 && evalResult.solved);
 
-  // Free-Build: Pip & Rosie stroll playfully toward ground doorways / bridge arches!
+  // Free-Build: Pip & Rosie stay where placed (hopping down safely if block beneath vanishes),
+  // or playfully stroll to doorways when untouched on the ground!
   if (mode === 'sandbox' && !drag) {
-    const portals = tiles
-      .filter((t) => (t.shape === 'doorway' || t.shape === 'bridge_arch') && t.gy === 0)
-      .map((t) => getTileBounds(t).cx)
-      .sort((a, b) => a - b);
-
-    let pipGoal = 11.4;
-    let rosieGoal = 24.6;
-    if (tiles.length > 0) {
-      let minX = SANDBOX_COLS;
-      let maxX = 0;
-      for (const t of tiles) {
-        const b = getTileBounds(t);
-        minX = Math.min(minX, b.x1);
-        maxX = Math.max(maxX, b.x2);
+    const updateFreeChar = (st, isPip) => {
+      if (charDrag && charDrag.who === (isPip ? 'pip' : 'rosie')) {
+        st.anim = 'lifted';
+        return;
       }
-      pipGoal = portals.length > 0 ? Math.max(2, portals[0] - 0.1) : Math.max(2, minX - 2.2);
-      rosieGoal =
-        portals.length > 1
+      if (st.placed) {
+        if (!isCharacterSupported(st.x, st.y, tiles)) {
+          st.vy = (st.vy || 0) - 18 * dt;
+          st.y = Math.max(0, st.y + st.vy * dt);
+          const landing = findCharacterLanding(st.x, st.y + 0.3, tiles, activeBounds());
+          if (st.y <= landing.y) {
+            st.y = landing.y;
+            st.vy = 0;
+          }
+          st.anim = 'lifted';
+          return;
+        }
+        st.vy = 0;
+        if (st.reactTimer > 0) st.anim = 'cheer';
+        else if (sim.rainActive) st.anim = isPositionSheltered(st.x, tiles) ? 'excited' : 'umbrella';
+        else st.anim = 'idle';
+        return;
+      }
+
+      const portals = tiles
+        .filter((t) => (t.shape === 'doorway' || t.shape === 'bridge_arch') && t.gy === 0)
+        .map((t) => getTileBounds(t).cx)
+        .sort((a, b) => a - b);
+
+      let goal = isPip ? 11.4 : 24.6;
+      if (tiles.length > 0) {
+        let minX = SANDBOX_COLS;
+        let maxX = 0;
+        for (const t of tiles) {
+          const b = getTileBounds(t);
+          minX = Math.min(minX, b.x1);
+          maxX = Math.max(maxX, b.x2);
+        }
+        goal = isPip
+          ? portals.length > 0
+            ? Math.max(2, portals[0] - 0.1)
+            : Math.max(2, minX - 2.2)
+          : portals.length > 1
           ? Math.min(SANDBOX_COLS - 2, portals[portals.length - 1] + 0.1)
           : Math.min(SANDBOX_COLS - 2, maxX + 2.2);
-    }
+      }
+      const dx = goal - st.x;
+      const walking = Math.abs(dx) > 0.18;
+      if (walking) {
+        st.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.2 * dt);
+        st.facing = dx >= 0 ? 1 : -1;
+      } else {
+        st.facing = isPip ? 1 : -1;
+      }
 
-    const walkStep = 3.2 * dt;
-    const pipDx = pipGoal - pipState.x;
-    const rosieDx = rosieGoal - rosieState.x;
-    const pipWalking = Math.abs(pipDx) > 0.18;
-    const rosieWalking = Math.abs(rosieDx) > 0.18;
+      if (st.reactTimer > 0) st.anim = 'cheer';
+      else if (sim.rainActive) st.anim = isPositionSheltered(st.x, tiles) ? 'excited' : 'umbrella';
+      else if (walking) st.anim = 'walk';
+      else st.anim = 'idle';
+    };
 
-    if (pipWalking) {
-      pipState.x += Math.sign(pipDx) * Math.min(Math.abs(pipDx), walkStep);
-      pipState.facing = pipDx >= 0 ? 1 : -1;
-    } else {
-      pipState.facing = 1;
-    }
-    if (rosieWalking) {
-      rosieState.x += Math.sign(rosieDx) * Math.min(Math.abs(rosieDx), walkStep);
-      rosieState.facing = rosieDx >= 0 ? 1 : -1;
-    } else {
-      rosieState.facing = -1;
-    }
-
-    if (pipState.reactTimer > 0) {
-      pipState.anim = 'cheer';
-    } else if (sim.rainActive) {
-      pipState.anim = isPositionSheltered(pipState.x, tiles) ? 'excited' : 'umbrella';
-    } else if (pipWalking) {
-      pipState.anim = 'walk';
-    } else {
-      pipState.anim = 'idle';
-    }
-
-    if (rosieState.reactTimer > 0) {
-      rosieState.anim = 'cheer';
-    } else if (sim.rainActive) {
-      rosieState.anim = isPositionSheltered(rosieState.x, tiles) ? 'excited' : 'umbrella';
-    } else if (rosieWalking) {
-      rosieState.anim = 'walk';
-    } else {
-      rosieState.anim = 'idle';
-    }
+    updateFreeChar(pipState, true);
+    updateFreeChar(rosieState, false);
     return;
   }
 
@@ -1058,7 +1219,26 @@ function loop(nowMs) {
   viewRowsCur += (tgtRows - viewRowsCur) * zLerp;
   centerGxCur += (tgtCenter - centerGxCur) * zLerp;
 
-  sim.update(dt, tiles, activeBounds());
+  sim.update(dt, tiles, activeBounds(), [
+    {
+      x: pipState.x,
+      y: pipState.y,
+      onBoop: () => {
+        if (pipState.reactTimer <= 0.2) {
+          pipState.reactTimer = 0.9;
+        }
+      },
+    },
+    {
+      x: rosieState.x,
+      y: rosieState.y,
+      onBoop: () => {
+        if (rosieState.reactTimer <= 0.2) {
+          rosieState.reactTimer = 0.9;
+        }
+      },
+    },
+  ]);
   updateCharacterAnims(dt);
 
   lastMetrics = renderFrame(
@@ -1072,9 +1252,11 @@ function loop(nowMs) {
       drag,
       nightMix,
       selectedShape,
+      selectedTileId,
       tileBounces,
       pipState,
       rosieState,
+      charDrag,
       viewCols: viewColsCur,
       viewRows: viewRowsCur,
       centerGx: centerGxCur,
@@ -1085,6 +1267,7 @@ function loop(nowMs) {
     sim,
     timeSec
   );
+  positionTileActions();
 
   requestAnimationFrame(loop);
 }
@@ -1201,6 +1384,13 @@ btnTestMarble.addEventListener('click', () => {
   testPopover.classList.add('hidden');
 });
 
+btnClearMarbles.addEventListener('click', () => {
+  unlockAudio();
+  sim.clearMarbles();
+  playRecycle();
+  testPopover.classList.add('hidden');
+});
+
 btnTestRain.addEventListener('click', () => {
   unlockAudio();
   sim.setRain(!sim.rainActive);
@@ -1253,12 +1443,96 @@ btnMute.addEventListener('click', () => {
   if (!isMuted()) unlockAudio();
 });
 
+function rotateSelectedTile() {
+  if (selectedTileId === null) return;
+  const idx = tiles.findIndex((t) => t.id === selectedTileId);
+  if (idx === -1) return;
+  const target = tiles[idx];
+  const def = SHAPES[target.shape];
+  if (!def?.rotatable) return;
+  const step = def.rotStep || 90;
+  const nextRot = normalizeRot((target.rot || 0) + step);
+  const sz = getTileSize(target.shape, nextRot);
+  const oldSz = getTileSize(target.shape, target.rot || 0);
+  const bounds = activeBounds();
+  const nx = Math.max(0, Math.min(bounds.cols - sz.w, Math.round(target.gx + (oldSz.w - sz.w) / 2)));
+  const ny = Math.max(0, Math.min(bounds.rows - sz.h, target.gy));
+  pushUndo();
+  tiles[idx] = { ...target, gx: nx, gy: ny, rot: nextRot };
+  tileBounces.set(target.id, timeSec);
+  playRotate();
+  saveSandbox();
+  refreshEvaluation(true);
+  positionTileActions();
+}
+
+function flipSelectedTile() {
+  if (selectedTileId === null) return;
+  const idx = tiles.findIndex((t) => t.id === selectedTileId);
+  if (idx === -1) return;
+  const target = tiles[idx];
+  if (!SHAPES[target.shape]?.flippable) return;
+  pushUndo();
+  tiles[idx] = { ...target, flipX: !target.flipX };
+  tileBounces.set(target.id, timeSec);
+  playRotate();
+  saveSandbox();
+  refreshEvaluation(true);
+  positionTileActions();
+}
+
 btnRotateTray.addEventListener('click', () => {
   unlockAudio();
-  if (!SHAPES[selectedShape]?.rotatable) return;
-  trayRot = normalizeRot(trayRot + 90);
+  const def = SHAPES[selectedShape];
+  if (!def?.rotatable) return;
+  trayRot = normalizeRot(trayRot + (def.rotStep || 90));
   playRotate();
   renderTray();
+});
+
+btnFlipTray.addEventListener('click', () => {
+  unlockAudio();
+  if (!SHAPES[selectedShape]?.flippable) return;
+  trayFlipX = !trayFlipX;
+  playRotate();
+  renderTray();
+});
+
+btnActRotate.addEventListener('click', () => {
+  unlockAudio();
+  rotateSelectedTile();
+});
+
+btnActFlip.addEventListener('click', () => {
+  unlockAudio();
+  flipSelectedTile();
+});
+
+btnActPaint.addEventListener('click', () => {
+  unlockAudio();
+  if (selectedTileId === null) return;
+  const idx = tiles.findIndex((t) => t.id === selectedTileId);
+  if (idx === -1) return;
+  pushUndo();
+  tiles[idx] = { ...tiles[idx], color: selectedColor };
+  tileBounces.set(tiles[idx].id, timeSec);
+  playSnap(selectedColor, false);
+  const b = getTileBounds(tiles[idx]);
+  sim.spawnSnapBurst(b.cx, b.cy, selectedColor, 8);
+  saveSandbox();
+  refreshEvaluation(true);
+});
+
+btnActDelete.addEventListener('click', () => {
+  unlockAudio();
+  if (selectedTileId === null) return;
+  pushUndo();
+  tiles = tiles.filter((t) => t.id !== selectedTileId);
+  selectedTileId = null;
+  tileActionsEl.classList.add('hidden');
+  playRecycle();
+  saveSandbox();
+  refreshEvaluation(true);
 });
 
 btnWinMap.addEventListener('click', () => {
@@ -1303,13 +1577,44 @@ window.__HAZEL_GAME__ = {
     marbleCount: sim.marbles.length,
     selectedShape,
     selectedColor,
+    activeCategory,
+    selectedTileId,
     trayRot,
+    trayFlipX,
     sandboxZoomedOut,
     galleryCount: gallery.length,
     pipReact: pipState.reactTimer,
     rosieReact: rosieState.reactTimer,
+    pipPos: { x: pipState.x, y: pipState.y },
+    rosiePos: { x: rosieState.x, y: rosieState.y },
+    dropper: { ...sim.dropper },
     welcomeVisible: !welcomeOverlay.classList.contains('hidden'),
   }),
+  getBounds: activeBounds,
+  getMarbles: () => sim.marbles.map((m) => ({ x: m.x, y: m.y, vx: m.vx, vy: m.vy, age: m.age })),
+  setCategory: (catId) => {
+    activeCategory = catId;
+    renderTray();
+  },
+  selectTile: (id) => {
+    selectedTileId = id;
+    positionTileActions();
+  },
+  rotateSelected: rotateSelectedTile,
+  flipSelected: flipSelectedTile,
+  showDropper: (x, y) => sim.activateDropper(x, y, activeBounds()),
+  moveDropper: (x, y) => sim.moveDropper(x, y, activeBounds()),
+  dropMarbles: (count = 3) => sim.dropFromDropper(activeBounds(), count),
+  clearMarbles: () => sim.clearMarbles(),
+  moveCharacter: (who, wx, wy) => {
+    const landing = findCharacterLanding(wx, wy, tiles, activeBounds());
+    const st = who === 'rosie' ? rosieState : pipState;
+    st.x = landing.x;
+    st.y = landing.y;
+    st.vy = 0;
+    st.placed = true;
+    return landing;
+  },
   getMetrics: () => lastMetrics,
   loadPuzzleById: (id) => {
     const idx = PUZZLES.findIndex((p) => p.id === id);
@@ -1355,6 +1660,7 @@ window.__HAZEL_GAME__ = {
       gx: t.gx,
       gy: t.gy,
       rot: t.rot || 0,
+      flipX: Boolean(t.flipX),
     }));
     saveSandbox();
     refreshEvaluation(triggerEffects);

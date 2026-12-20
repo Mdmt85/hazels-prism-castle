@@ -167,12 +167,67 @@ export const SHAPE_ORDER = [
   'doorway',
 ];
 
+export const SANDBOX_CATEGORIES = [
+  {
+    id: 'castle',
+    label: 'Castle',
+    icon: 'catCastle',
+    shapes: [
+      'square',
+      'big_square',
+      'pillar',
+      'half_rect',
+      'gothic_arch',
+      'rose_window',
+      'star_window',
+      'battlement',
+    ],
+  },
+  {
+    id: 'triangles',
+    label: 'Triangles',
+    icon: 'catTriangles',
+    shapes: [
+      'equi_tri',
+      'spire',
+      'buttress',
+      'long_ramp',
+      'trapezoid',
+      'diamond',
+      'dome',
+      'flag_spire',
+    ],
+  },
+  {
+    id: 'rube',
+    label: 'Marble Run',
+    icon: 'catRube',
+    shapes: [
+      'doorway',
+      'bridge_arch',
+      'quarter_pipe',
+      'bumper',
+      'spinner',
+      'chime_bell',
+    ],
+  },
+];
+
 export const SANDBOX_EXTRA_SHAPES = [
   'big_square',
+  'half_rect',
   'bridge_arch',
+  'equi_tri',
+  'long_ramp',
+  'trapezoid',
+  'diamond',
   'dome',
   'flag_spire',
   'star_window',
+  'quarter_pipe',
+  'bumper',
+  'spinner',
+  'chime_bell',
 ];
 
 export const ALL_SHAPES_ORDER = [...SHAPE_ORDER, ...SANDBOX_EXTRA_SHAPES];
@@ -182,6 +237,8 @@ export const SHAPES = {
     key: 'square',
     label: 'Square',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'ruby',
@@ -190,30 +247,88 @@ export const SHAPES = {
     key: 'pillar',
     label: 'Pillar',
     rotatable: true,
+    rotStep: 90,
+    flippable: false,
     symmetry: 180,
     solid: true,
     defaultColor: 'sapphire',
+  },
+  half_rect: {
+    key: 'half_rect',
+    label: 'Half Beam',
+    rotatable: true,
+    rotStep: 90,
+    flippable: false,
+    symmetry: 180,
+    solid: true,
+    defaultColor: 'emerald',
   },
   spire: {
     key: 'spire',
     label: 'Spire',
     rotatable: true,
+    rotStep: 45,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'ruby',
   },
-  buttress: {
-    key: 'buttress',
-    label: 'Buttress',
+  equi_tri: {
+    key: 'equi_tri',
+    label: 'Triangle',
     rotatable: true,
+    rotStep: 45,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amber',
+  },
+  buttress: {
+    key: 'buttress',
+    label: 'Right Triangle',
+    rotatable: true,
+    rotStep: 45,
+    flippable: true,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'amber',
+  },
+  long_ramp: {
+    key: 'long_ramp',
+    label: 'Long Ramp',
+    rotatable: true,
+    rotStep: 90,
+    flippable: true,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'emerald',
+  },
+  trapezoid: {
+    key: 'trapezoid',
+    label: 'Trapezoid',
+    rotatable: true,
+    rotStep: 90,
+    flippable: false,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'amethyst',
+  },
+  diamond: {
+    key: 'diamond',
+    label: 'Diamond',
+    rotatable: true,
+    rotStep: 45,
+    flippable: false,
+    symmetry: 180,
+    solid: true,
+    defaultColor: 'turquoise',
   },
   gothic_arch: {
     key: 'gothic_arch',
     label: 'Gothic Arch',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'sapphire',
@@ -222,6 +337,8 @@ export const SHAPES = {
     key: 'rose_window',
     label: 'Rose Window',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amethyst',
@@ -230,6 +347,8 @@ export const SHAPES = {
     key: 'battlement',
     label: 'Battlement',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amethyst',
@@ -238,6 +357,8 @@ export const SHAPES = {
     key: 'doorway',
     label: 'Doorway',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amber',
@@ -246,6 +367,8 @@ export const SHAPES = {
     key: 'big_square',
     label: 'Big Wall',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'sapphire',
@@ -254,6 +377,8 @@ export const SHAPES = {
     key: 'bridge_arch',
     label: 'Bridge Arch',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'turquoise',
@@ -262,6 +387,8 @@ export const SHAPES = {
     key: 'dome',
     label: 'Dome',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amethyst',
@@ -270,6 +397,8 @@ export const SHAPES = {
     key: 'flag_spire',
     label: 'Flag Spire',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'ruby',
@@ -278,14 +407,56 @@ export const SHAPES = {
     key: 'star_window',
     label: 'Star Window',
     rotatable: false,
+    rotStep: 0,
+    flippable: false,
     symmetry: 360,
     solid: true,
     defaultColor: 'amber',
   },
+  quarter_pipe: {
+    key: 'quarter_pipe',
+    label: 'Curved Slide',
+    rotatable: true,
+    rotStep: 90,
+    flippable: true,
+    symmetry: 360,
+    solid: true,
+    defaultColor: 'turquoise',
+  },
+  bumper: {
+    key: 'bumper',
+    label: 'Bumper',
+    rotatable: false,
+    rotStep: 0,
+    flippable: false,
+    symmetry: 360,
+    solid: false,
+    defaultColor: 'ruby',
+  },
+  spinner: {
+    key: 'spinner',
+    label: 'Spinner',
+    rotatable: false,
+    rotStep: 0,
+    flippable: false,
+    symmetry: 360,
+    solid: false,
+    defaultColor: 'amber',
+  },
+  chime_bell: {
+    key: 'chime_bell',
+    label: 'Chime Bell',
+    rotatable: false,
+    rotStep: 0,
+    flippable: false,
+    symmetry: 360,
+    solid: false,
+    defaultColor: 'amethyst',
+  },
 };
 
 export function normalizeRot(rot = 0) {
-  return ((Math.round(rot / 90) * 90) % 360 + 360) % 360;
+  return ((Math.round(rot / 45) * 45) % 360 + 360) % 360;
 }
 
 export function rotationsEquivalent(shape, rotA = 0, rotB = 0) {
@@ -299,13 +470,41 @@ export function rotationsEquivalent(shape, rotA = 0, rotB = 0) {
   return a === b;
 }
 
+function rotatePointCW(pt, cx, cy, deg) {
+  const rad = (-deg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const dx = pt.x - cx;
+  const dy = pt.y - cy;
+  return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+}
+
+function transformLocalPoints(pts, w, h, rot = 0, flipX = false) {
+  let out = pts.map((p) => ({ x: p.x, y: p.y }));
+  if (flipX) {
+    out = out.map((p) => ({ x: w - p.x, y: p.y })).reverse();
+  }
+  const r = normalizeRot(rot);
+  if (r !== 0) {
+    const cx = w / 2;
+    const cy = h / 2;
+    out = out.map((p) => rotatePointCW(p, cx, cy, r));
+  }
+  return out;
+}
+
 export function getTileSize(shape, rot = 0) {
   const r = normalizeRot(rot);
   switch (shape) {
     case 'pillar':
       return r === 90 || r === 270 ? { w: 4, h: 1 } : { w: 1, h: 4 };
+    case 'half_rect':
+      return r % 180 === 90 ? { w: 1, h: 2 } : { w: 2, h: 1 };
     case 'spire':
       return r === 90 || r === 270 ? { w: 3, h: 2 } : { w: 2, h: 3 };
+    case 'long_ramp':
+    case 'trapezoid':
+      return r % 180 === 90 ? { w: 2, h: 4 } : { w: 4, h: 2 };
     case 'big_square':
       return { w: 4, h: 4 };
     case 'bridge_arch':
@@ -318,7 +517,7 @@ export function getTileSize(shape, rot = 0) {
   }
 }
 
-export function getLocalPolygon(shape, rot = 0) {
+export function getLocalPolygon(shape, rot = 0, flipX = false) {
   const r = normalizeRot(rot);
   switch (shape) {
     case 'pillar':
@@ -336,61 +535,175 @@ export function getLocalPolygon(shape, rot = 0) {
         { x: 1, y: 4 },
         { x: 0, y: 4 },
       ];
-    case 'spire':
-      if (r === 90) {
+    case 'half_rect':
+      if (r % 180 === 90) {
         return [
           { x: 0, y: 0 },
-          { x: 3, y: 1 },
-          { x: 0, y: 2 },
-        ];
-      }
-      if (r === 180) {
-        return [
-          { x: 0, y: 3 },
-          { x: 2, y: 3 },
           { x: 1, y: 0 },
-        ];
-      }
-      if (r === 270) {
-        return [
-          { x: 3, y: 0 },
-          { x: 3, y: 2 },
-          { x: 0, y: 1 },
+          { x: 1, y: 2 },
+          { x: 0, y: 2 },
         ];
       }
       return [
         { x: 0, y: 0 },
         { x: 2, y: 0 },
-        { x: 1, y: 3 },
+        { x: 2, y: 1 },
+        { x: 0, y: 1 },
       ];
+    case 'spire':
+      if (!flipX && r % 90 === 0) {
+        if (r === 90) {
+          return [
+            { x: 0, y: 0 },
+            { x: 3, y: 1 },
+            { x: 0, y: 2 },
+          ];
+        }
+        if (r === 180) {
+          return [
+            { x: 0, y: 3 },
+            { x: 2, y: 3 },
+            { x: 1, y: 0 },
+          ];
+        }
+        if (r === 270) {
+          return [
+            { x: 3, y: 0 },
+            { x: 3, y: 2 },
+            { x: 0, y: 1 },
+          ];
+        }
+        return [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+          { x: 1, y: 3 },
+        ];
+      }
+      return transformLocalPoints(
+        [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+          { x: 1, y: 3 },
+        ],
+        2,
+        3,
+        r,
+        flipX
+      );
     case 'buttress':
-      if (r === 90) {
+      if (!flipX && r % 90 === 0) {
+        if (r === 90) {
+          return [
+            { x: 0, y: 0 },
+            { x: 0, y: 2 },
+            { x: 2, y: 2 },
+          ];
+        }
+        if (r === 180) {
+          return [
+            { x: 2, y: 0 },
+            { x: 2, y: 2 },
+            { x: 0, y: 2 },
+          ];
+        }
+        if (r === 270) {
+          return [
+            { x: 0, y: 0 },
+            { x: 2, y: 0 },
+            { x: 2, y: 2 },
+          ];
+        }
+        // rot = 0: flat base + left vertical wall (◣)
         return [
           { x: 0, y: 0 },
-          { x: 0, y: 2 },
-          { x: 2, y: 2 },
-        ];
-      }
-      if (r === 180) {
-        return [
           { x: 2, y: 0 },
-          { x: 2, y: 2 },
           { x: 0, y: 2 },
         ];
       }
-      if (r === 270) {
-        return [
+      return transformLocalPoints(
+        [
           { x: 0, y: 0 },
           { x: 2, y: 0 },
-          { x: 2, y: 2 },
-        ];
+          { x: 0, y: 2 },
+        ],
+        2,
+        2,
+        r,
+        flipX
+      );
+    case 'equi_tri':
+      return transformLocalPoints(
+        [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+          { x: 1, y: 1.85 },
+        ],
+        2,
+        2,
+        r,
+        flipX
+      );
+    case 'long_ramp': {
+      const pts = transformLocalPoints(
+        [
+          { x: 0, y: 0 },
+          { x: 4, y: 0 },
+          { x: 0, y: 2 },
+        ],
+        4,
+        2,
+        r,
+        flipX
+      );
+      if (r % 180 === 90) {
+        // Fit rotated 4x2 inside 2x4 local box centered at (1, 2)
+        return pts.map((p) => ({ x: p.x - 1, y: p.y + 1 }));
       }
-      // rot = 0: flat base + left vertical wall (◣)
-      return [
-        { x: 0, y: 0 },
-        { x: 2, y: 0 },
-        { x: 0, y: 2 },
-      ];
+      return pts;
+    }
+    case 'trapezoid': {
+      const pts = transformLocalPoints(
+        [
+          { x: 0, y: 0 },
+          { x: 4, y: 0 },
+          { x: 3, y: 2 },
+          { x: 1, y: 2 },
+        ],
+        4,
+        2,
+        r,
+        flipX
+      );
+      if (r % 180 === 90) {
+        return pts.map((p) => ({ x: p.x - 1, y: p.y + 1 }));
+      }
+      return pts;
+    }
+    case 'diamond':
+      return transformLocalPoints(
+        [
+          { x: 1, y: 0 },
+          { x: 2, y: 1 },
+          { x: 1, y: 2 },
+          { x: 0, y: 1 },
+        ],
+        2,
+        2,
+        r,
+        flipX
+      );
+    case 'quarter_pipe':
+      return transformLocalPoints(
+        [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+          { x: 0, y: 2 },
+        ],
+        2,
+        2,
+        r,
+        flipX
+      );
     case 'big_square':
       return [
         { x: 0, y: 0 },
@@ -430,7 +743,7 @@ export function getLocalPolygon(shape, rot = 0) {
 }
 
 export function getTilePolygon(tile) {
-  const local = getLocalPolygon(tile.shape, tile.rot || 0);
+  const local = getLocalPolygon(tile.shape, tile.rot || 0, Boolean(tile.flipX));
   return local.map((p) => ({
     x: tile.gx + p.x,
     y: tile.gy + p.y,
@@ -446,6 +759,114 @@ export function getTileEdges(tile) {
     edges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
   }
   return edges;
+}
+
+export function getTilePhysicsPrimitives(tile) {
+  const { shape, gx, gy, rot = 0, flipX = false, color, id } = tile;
+
+  if (shape === 'doorway') {
+    // Hollow archway tunnel so marbles roll straight through!
+    const seg = (x1, y1, x2, y2) => ({ x1: gx + x1, y1: gy + y1, x2: gx + x2, y2: gy + y2, color });
+    return {
+      segments: [
+        seg(0, 2, 2, 2),
+        seg(0, 0, 0, 2),
+        seg(2, 0, 2, 2),
+        seg(0, 0, 0.44, 0),
+        seg(1.56, 0, 2, 0),
+        seg(0.44, 0, 0.44, 1.38),
+        seg(1.56, 0, 1.56, 1.38),
+        seg(0.44, 1.38, 1.56, 1.38),
+      ],
+      bumpers: [],
+      spinners: [],
+      chimes: [],
+    };
+  }
+
+  if (shape === 'bridge_arch') {
+    // Wide hollow vaulted bridge tunnel!
+    const seg = (x1, y1, x2, y2) => ({ x1: gx + x1, y1: gy + y1, x2: gx + x2, y2: gy + y2, color });
+    return {
+      segments: [
+        seg(0, 2, 4, 2),
+        seg(0, 0, 0, 2),
+        seg(4, 0, 4, 2),
+        seg(0, 0, 0.64, 0),
+        seg(3.36, 0, 4, 0),
+        seg(0.64, 0, 0.64, 1.42),
+        seg(3.36, 0, 3.36, 1.42),
+        seg(0.64, 1.42, 3.36, 1.42),
+      ],
+      bumpers: [],
+      spinners: [],
+      chimes: [],
+    };
+  }
+
+  if (shape === 'quarter_pipe') {
+    // Smooth 6-segment concave quarter-circle chute turning falling marbles horizontal!
+    const arcPts = [];
+    const steps = 6;
+    for (let i = 0; i <= steps; i += 1) {
+      const a = Math.PI + (Math.PI / 2) * (i / steps);
+      arcPts.push({ x: 2 + Math.cos(a) * 2, y: 2 + Math.sin(a) * 2 });
+    }
+    const worldArc = transformLocalPoints(arcPts, 2, 2, rot, Boolean(flipX)).map((p) => ({
+      x: gx + p.x,
+      y: gy + p.y,
+    }));
+    const backCorner = transformLocalPoints([{ x: 0, y: 0 }], 2, 2, rot, Boolean(flipX))[0];
+    const bc = { x: gx + backCorner.x, y: gy + backCorner.y };
+    const segments = [];
+    for (let i = 0; i < worldArc.length - 1; i += 1) {
+      segments.push({
+        x1: worldArc[i].x,
+        y1: worldArc[i].y,
+        x2: worldArc[i + 1].x,
+        y2: worldArc[i + 1].y,
+        color,
+      });
+    }
+    // Outer backing edges
+    segments.push({ x1: bc.x, y1: bc.y, x2: worldArc[0].x, y2: worldArc[0].y, color });
+    segments.push({ x1: bc.x, y1: bc.y, x2: worldArc[worldArc.length - 1].x, y2: worldArc[worldArc.length - 1].y, color });
+    return { segments, bumpers: [], spinners: [], chimes: [] };
+  }
+
+  if (shape === 'bumper') {
+    return {
+      segments: [],
+      bumpers: [{ cx: gx + 1, cy: gy + 1, r: 0.68, color, tileId: id }],
+      spinners: [],
+      chimes: [],
+    };
+  }
+
+  if (shape === 'spinner') {
+    return {
+      segments: [],
+      bumpers: [],
+      spinners: [{ cx: gx + 1, cy: gy + 1, armLen: 0.94, color, tileId: id }],
+      chimes: [],
+    };
+  }
+
+  if (shape === 'chime_bell') {
+    return {
+      segments: [{ x1: gx, y1: gy + 2, x2: gx + 2, y2: gy + 2, color }],
+      bumpers: [],
+      spinners: [],
+      chimes: [{ cx: gx + 1, cy: gy + 1.0, r: 0.58, color, tileId: id }],
+    };
+  }
+
+  return {
+    segments: getTileEdges(tile).map((e) => ({ ...e, color })),
+    bumpers: [],
+    spinners: [],
+    chimes: [],
+  };
 }
 
 export function getTileBounds(tile) {

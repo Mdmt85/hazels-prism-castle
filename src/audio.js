@@ -139,17 +139,41 @@ export function playRainPlip(hitTile = true) {
   }
 }
 
-export function playBell() {
-  // Warm golden cathedral bell partials
+export function playBell(colorKey = null) {
+  // Warm golden cathedral bell partials (tuned to tile color when provided)
+  const root = (colorKey && COLORS[colorKey]?.noteFreq) || 523.25;
   const partials = [
-    { f: 523.25, g: 0.15, d: 1.5 },
-    { f: 1046.5, g: 0.09, d: 1.1 },
-    { f: 1567.98, g: 0.05, d: 0.8 },
-    { f: 2093.0, g: 0.03, d: 0.55 },
+    { f: root, g: 0.14, d: 1.35 },
+    { f: root * 2, g: 0.08, d: 0.95 },
+    { f: root * 3, g: 0.045, d: 0.65 },
   ];
   for (const p of partials) {
     playTone({ freq: p.f, duration: p.d, type: 'sine', gain: p.g });
   }
+}
+
+let lastClackAt = 0;
+export function playMarbleClack(strength = 0.5) {
+  const now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (now - lastClackAt < 55) return;
+  lastClackAt = now;
+  const g = Math.max(0.02, Math.min(0.11, 0.04 + strength * 0.06));
+  const f = 1480 + Math.random() * 420;
+  playClickNoise(g, 0, f);
+  playTone({ freq: f * 1.15, endFreq: f * 0.85, duration: 0.04, type: 'sine', gain: g * 0.55 });
+}
+
+export function playBumperBoing() {
+  playTone({ freq: 280, endFreq: 640, duration: 0.1, type: 'triangle', gain: 0.14, delay: 0 });
+  playTone({ freq: 640, endFreq: 480, duration: 0.16, type: 'sine', gain: 0.1, delay: 0.08 });
+}
+
+let lastSpinTick = 0;
+export function playSpinnerTick() {
+  const now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (now - lastSpinTick < 75) return;
+  lastSpinTick = now;
+  playClickNoise(0.06, 0, 1400);
 }
 
 export function playSunMix() {

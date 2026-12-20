@@ -179,18 +179,23 @@ export function findBestSnap({
   wy,
   shape,
   rot = 0,
+  flipX = false,
   tiles = [],
   puzzle = null,
   ignoreId = null,
   bounds = DEFAULT_BOUNDS,
+  allowLayering = false,
 }) {
   const normRot = normalizeRot(rot);
+  const normFlip = Boolean(flipX);
   const { w, h } = getTileSize(shape, normRot);
   // Desired bottom-left from center (wx, wy)
   const rawGx = wx - w / 2;
   const rawGy = wy - h / 2;
+  const cols = bounds?.cols ?? GRID_COLS;
+  const rows = bounds?.rows ?? GRID_ROWS;
 
-  // 1. Auto-snap strongly to unfilled matching blueprint slot within 1.8 HU
+  // 1. Auto-snap strongly to unfilled matching blueprint slot within 1.85 HU
   if (puzzle && Array.isArray(puzzle.slots)) {
     let bestSlot = null;
     let bestSlotDist = 1.85;
@@ -201,7 +206,7 @@ export function findBestSnap({
       const sb = getTileBounds({ shape: slot.shape, gx: slot.gx, gy: slot.gy, rot: slotRot });
       const dist = Math.hypot(wx - sb.cx, wy - sb.cy);
       if (dist <= bestSlotDist) {
-        const candidate = { shape, gx: slot.gx, gy: slot.gy, rot: slotRot };
+        const candidate = { shape, gx: slot.gx, gy: slot.gy, rot: slotRot, flipX: normFlip };
         if (canPlaceTile(candidate, tiles, ignoreId, bounds)) {
           bestSlot = candidate;
           bestSlotDist = dist;
@@ -212,46 +217,141 @@ export function findBestSnap({
       return {
         ...bestSlot,
         snappedToBlueprint: true,
+        layered: false,
         magnetLinks: getMagnetLinks(bestSlot, tiles, ignoreId),
       };
     }
   }
 
-  // 2. General magnetic grid search around cursor
+  // 2. General magnetic grid search (wider [-4..4] favoring upward stacking)
   const baseGx = Math.round(rawGx);
   const baseGy = Math.round(rawGy);
   let best = null;
   let bestScore = Infinity;
+  let bestDist = Infinity;
 
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dy = -2; dy <= 2; dy += 1) {
+  for (let dx = -4; dx <= 4; dx += 1) {
+    for (let dy = -4; dy <= 4; dy += 1) {
       const gx = baseGx + dx;
       const gy = baseGy + dy;
-      const candidate = { shape, gx, gy, rot: normRot };
+      const candidate = { shape, gx, gy, rot: normRot, flipX: normFlip };
       if (!canPlaceTile(candidate, tiles, ignoreId, bounds)) continue;
 
       const dist = Math.hypot(gx - rawGx, gy - rawGy);
-      if (dist > 2.35) continue;
+      if (dist > 4.2) continue;
 
       const links = getMagnetLinks(candidate, tiles, ignoreId);
       const touchesGround = gy === 0 && links.some((l) => l.ground);
       const edgeBonus = Math.min(links.length, 2) * 0.42 + (touchesGround ? 0.35 : 0);
-      const score = dist - edgeBonus;
+      const upBonus = dy >= 0 ? 0.14 : 0;
+      const score = dist - edgeBonus - upBonus;
 
       if (score < bestScore) {
         bestScore = score;
+        bestDist = dist;
         best = {
           gx,
           gy,
           rot: normRot,
+          flipX: normFlip,
           snappedToBlueprint: false,
+          layered: false,
           magnetLinks: links,
         };
       }
     }
   }
 
+  // 3. Free-Build stained-glass layering + zero-disappear fallback
+  if (allowLayering) {
+    const clampedGx = Math.max(0, Math.min(Math.max(0, cols - w), baseGx));
+    const clampedGy = Math.max(0, Math.min(Math.max(0, rows - h), baseGy));
+    const direct = { shape, gx: clampedGx, gy: clampedGy, rot: normRot, flipX: normFlip };
+    if (isInsideBounds(direct, bounds)) {
+      const overlapsExisting = tiles.some(
+        (other) => (ignoreId === null || other.id !== ignoreId) && tilesOverlap(direct, other)
+      );
+      const directDist = Math.hypot(clampedGx - rawGx, clampedGy - rawGy);
+      if (overlapsExisting && ((directDist <= 0.55 && (!best || bestDist > 0.95)) || !best)) {
+        return {
+          gx: clampedGx,
+          gy: clampedGy,
+          rot: normRot,
+          flipX: normFlip,
+          snappedToBlueprint: false,
+          layered: true,
+          magnetLinks: getMagnetLinks(direct, tiles, ignoreId),
+        };
+      }
+      if (!overlapsExisting && !best) {
+        return {
+          gx: clampedGx,
+          gy: clampedGy,
+          rot: normRot,
+          flipX: normFlip,
+          snappedToBlueprint: false,
+          layered: false,
+          magnetLinks: getMagnetLinks(direct, tiles, ignoreId),
+        };
+      }
+    }
+  }
+
   return best;
+}
+
+const STANDABLE_SKIP = new Set(['bumper', 'spinner', 'chime_bell', 'spire', 'flag_spire']);
+
+export function findCharacterLanding(wx, wy, tiles = [], bounds = DEFAULT_BOUNDS) {
+  const cols = bounds?.cols ?? GRID_COLS;
+  const x = Math.max(1.2, Math.min(cols - 1.2, wx));
+
+  // 1. Check if dropped inside or near a hollow doorway / bridge_arch portal
+  for (let i = tiles.length - 1; i >= 0; i -= 1) {
+    const t = tiles[i];
+    if (t.shape !== 'doorway' && t.shape !== 'bridge_arch') continue;
+    const b = getTileBounds(t);
+    const padX = t.shape === 'doorway' ? 0.35 : 0.45;
+    if (x >= b.x1 + padX && x <= b.x2 - padX && wy >= b.y1 - 0.3 && wy <= b.y2 + 0.15) {
+      const clampedX = Math.max(b.x1 + 0.55, Math.min(b.x2 - 0.55, x));
+      return { x: clampedX, y: b.y1, insidePortal: true };
+    }
+  }
+
+  // 2. Otherwise perch on the highest standable solid surface beneath wy + 0.7
+  let bestY = 0;
+  for (const t of tiles) {
+    if (STANDABLE_SKIP.has(t.shape)) continue;
+    const b = getTileBounds(t);
+    if (x < b.x1 - 0.05 || x > b.x2 + 0.05) continue;
+    const topY = rayDownHitY(x, getTilePolygon(t));
+    if (topY === null) continue;
+    if (topY <= wy + 0.7 && topY > bestY) {
+      bestY = topY;
+    }
+  }
+
+  return { x, y: bestY, insidePortal: false };
+}
+
+export function isCharacterSupported(x, y, tiles = []) {
+  if (y <= 0.08) return true;
+  for (const t of tiles) {
+    if (t.shape === 'doorway' || t.shape === 'bridge_arch') {
+      const b = getTileBounds(t);
+      if (x >= b.x1 + 0.25 && x <= b.x2 - 0.25 && Math.abs(b.y1 - y) <= 0.18) {
+        return true;
+      }
+    }
+    if (STANDABLE_SKIP.has(t.shape)) continue;
+    const b = getTileBounds(t);
+    if (x < b.x1 - 0.08 || x > b.x2 + 0.08) continue;
+    const topY = rayDownHitY(x, getTilePolygon(t));
+    if (topY !== null && Math.abs(topY - y) <= 0.18) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function getGroundedIds(tiles) {

@@ -3,22 +3,28 @@ import assert from 'node:assert/strict';
 
 import {
   ALL_SHAPES_ORDER,
+  SANDBOX_CATEGORIES,
   SANDBOX_COLS,
   SANDBOX_EXTRA_SHAPES,
   SANDBOX_ROWS,
   SHAPE_ORDER,
+  getTilePhysicsPrimitives,
   getTilePolygon,
   getTileSize,
   mixOpticalColors,
+  normalizeRot,
 } from '../src/config.js';
 import {
   canPlaceTile,
   evaluatePuzzle,
   findBestSnap,
+  findCharacterLanding,
   getGroundedIds,
+  isCharacterSupported,
   isPositionSheltered,
   tilesOverlap,
 } from '../src/engine.js';
+import { EffectsSim } from '../src/physics.js';
 import { PUZZLES } from '../src/puzzles.js';
 
 function makeTiles(specs) {
@@ -237,20 +243,170 @@ test('all 10 puzzles fail empty and solve with valid architectures', () => {
   assert.equal(evaluatePuzzle(bell, towerBell).solved, true, '5-unit grounded tower touching bottom of bell must solve');
 });
 
-test('all 5 new Free-Build shapes have valid sizes and polygons', () => {
-  assert.equal(SANDBOX_EXTRA_SHAPES.length, 5);
-  assert.equal(ALL_SHAPES_ORDER.length, 13);
-  for (const shape of SANDBOX_EXTRA_SHAPES) {
+test('all new Free-Build shapes have valid sizes and polygons', () => {
+  assert.equal(SANDBOX_CATEGORIES.length, 3);
+  assert.equal(SANDBOX_EXTRA_SHAPES.length, 14);
+  assert.equal(ALL_SHAPES_ORDER.length, 22);
+  for (const shape of ALL_SHAPES_ORDER) {
     const sz = getTileSize(shape, 0);
     assert.ok(sz.w > 0 && sz.h > 0, `${shape} size must be positive`);
     const poly = getTilePolygon({ shape, gx: 4, gy: 2, rot: 0 });
     assert.ok(poly.length >= 3, `${shape} polygon must have >= 3 vertices`);
   }
   assert.deepEqual(getTileSize('big_square', 0), { w: 4, h: 4 });
+  assert.deepEqual(getTileSize('half_rect', 0), { w: 2, h: 1 });
+  assert.deepEqual(getTileSize('half_rect', 90), { w: 1, h: 2 });
   assert.deepEqual(getTileSize('bridge_arch', 0), { w: 4, h: 2 });
   assert.deepEqual(getTileSize('dome', 0), { w: 4, h: 2 });
   assert.deepEqual(getTileSize('flag_spire', 0), { w: 2, h: 3 });
+  assert.deepEqual(getTileSize('long_ramp', 0), { w: 4, h: 2 });
+  assert.deepEqual(getTileSize('long_ramp', 90), { w: 2, h: 4 });
+  assert.deepEqual(getTileSize('trapezoid', 0), { w: 4, h: 2 });
   assert.deepEqual(getTileSize('star_window', 0), { w: 2, h: 2 });
+});
+
+test('45-degree rotations and horizontal flip mirror geometry', () => {
+  assert.equal(normalizeRot(45), 45);
+  assert.equal(normalizeRot(135), 135);
+  assert.equal(normalizeRot(360), 0);
+
+  const rampL = getTilePolygon({ shape: 'long_ramp', gx: 0, gy: 0, rot: 0, flipX: false });
+  const rampR = getTilePolygon({ shape: 'long_ramp', gx: 0, gy: 0, rot: 0, flipX: true });
+  // Base long_ramp has tall edge at x=0; flipped has tall edge at x=4!
+  assert.ok(rampL.some((p) => p.x === 0 && p.y === 2));
+  assert.ok(rampR.some((p) => p.x === 4 && p.y === 2));
+
+  const tri0 = getTilePolygon({ shape: 'equi_tri', gx: 0, gy: 0, rot: 0 });
+  const tri45 = getTilePolygon({ shape: 'equi_tri', gx: 0, gy: 0, rot: 45 });
+  assert.notDeepEqual(tri0, tri45, '45-degree rotation must move triangle vertices');
+});
+
+test('getTilePhysicsPrimitives exposes hollow arches, curves, bumpers, spinners, and chimes', () => {
+  const door = getTilePhysicsPrimitives({ id: 1, shape: 'doorway', gx: 10, gy: 0, color: 'amber' });
+  assert.equal(door.segments.length, 8);
+  const arch = getTilePhysicsPrimitives({ id: 2, shape: 'bridge_arch', gx: 10, gy: 0, color: 'turquoise' });
+  assert.equal(arch.segments.length, 8);
+  const pipe = getTilePhysicsPrimitives({ id: 3, shape: 'quarter_pipe', gx: 10, gy: 0, color: 'turquoise' });
+  assert.ok(pipe.segments.length >= 8, 'quarter_pipe must expose curved arc + backing segments');
+  const bumper = getTilePhysicsPrimitives({ id: 4, shape: 'bumper', gx: 10, gy: 0, color: 'ruby' });
+  assert.equal(bumper.bumpers.length, 1);
+  assert.equal(bumper.segments.length, 0);
+  const spinner = getTilePhysicsPrimitives({ id: 5, shape: 'spinner', gx: 10, gy: 0, color: 'amber' });
+  assert.equal(spinner.spinners.length, 1);
+  const chime = getTilePhysicsPrimitives({ id: 6, shape: 'chime_bell', gx: 10, gy: 0, color: 'amethyst' });
+  assert.equal(chime.chimes.length, 1);
+  assert.equal(chime.segments.length, 1);
+});
+
+test('top-third tall bounds, stacking, and Free-Build layering prevent disappearing blocks', () => {
+  const tallBounds = { cols: 36, rows: 32 };
+  const existing = makeTiles([{ shape: 'big_square', gx: 10, gy: 0 }]);
+
+  // Can place all the way into the top third (gy = 26 on rows = 32)
+  const highSnap = findBestSnap({
+    wx: 12,
+    wy: 27,
+    shape: 'square',
+    tiles: existing,
+    bounds: tallBounds,
+    allowLayering: true,
+  });
+  assert.ok(highSnap);
+  assert.equal(highSnap.gy, 26);
+
+  // Dropped directly centered over big_square in Free-Build -> layers cleanly!
+  const layerSnap = findBestSnap({
+    wx: 12,
+    wy: 2,
+    shape: 'rose_window',
+    tiles: existing,
+    bounds: tallBounds,
+    allowLayering: true,
+  });
+  assert.ok(layerSnap, 'centered overlay must return a layered snap instead of vanishing');
+  assert.equal(layerSnap.layered, true);
+  assert.equal(layerSnap.gx, 11);
+  assert.equal(layerSnap.gy, 1);
+
+  // Dropped near top edge -> stacks cleanly above instead of layering!
+  const stackSnap = findBestSnap({
+    wx: 12,
+    wy: 4.9,
+    shape: 'square',
+    tiles: existing,
+    bounds: tallBounds,
+    allowLayering: true,
+  });
+  assert.ok(stackSnap);
+  assert.equal(stackSnap.layered, false);
+  assert.equal(stackSnap.gy, 4);
+});
+
+test('findCharacterLanding and isCharacterSupported place Pip & Rosie in doorways and on towers', () => {
+  const world = makeTiles([
+    { shape: 'doorway', gx: 8, gy: 0 },
+    { shape: 'square', gx: 12, gy: 0 },
+    { shape: 'square', gx: 12, gy: 2 },
+    { shape: 'battlement', gx: 12, gy: 4 },
+  ]);
+
+  // Inside doorway
+  const inDoor = findCharacterLanding(9, 1.0, world, { cols: 36, rows: 22 });
+  assert.equal(inDoor.insidePortal, true);
+  assert.equal(inDoor.y, 0);
+  assert.equal(isCharacterSupported(inDoor.x, inDoor.y, world), true);
+
+  // Perched on tower top (battlement top at y = 6)
+  const onRoof = findCharacterLanding(13, 6.2, world, { cols: 36, rows: 22 });
+  assert.equal(onRoof.insidePortal, false);
+  assert.equal(onRoof.y, 6);
+  assert.equal(isCharacterSupported(onRoof.x, onRoof.y, world), true);
+
+  // Removing tower leaves character unsupported
+  assert.equal(isCharacterSupported(13, 6, world.slice(0, 1)), false);
+});
+
+test('EffectsSim keeps marbles persistent, collides them, launches off bumpers, spins spinners, and rings chimes', () => {
+  const sim = new EffectsSim();
+  const bounds = { cols: 36, rows: 22 };
+  sim.activateDropper(18, 12, bounds);
+  sim.dropFromDropper(bounds, 4);
+  assert.equal(sim.marbles.length, 4);
+
+  // Simulate 16 seconds -> marbles MUST persist (no 10.5s expiration)!
+  for (let i = 0; i < 400; i += 1) {
+    sim.update(0.04, [], bounds);
+  }
+  assert.equal(sim.marbles.length, 4, 'marbles must stay persistent beyond 15 seconds');
+
+  // Pairwise elastic collision separates overlapping marbles and transfers momentum
+  const colSim = new EffectsSim();
+  colSim.marbles = [
+    { x: 10, y: 5, vx: 6, vy: 0, r: 0.42, spin: 0, color: '#FF5C8A', trail: [], age: 0, lastSoundAt: 0 },
+    { x: 10.5, y: 5, vx: -6, vy: 0, r: 0.42, spin: 0, color: '#4CE0F0', trail: [], age: 0, lastSoundAt: 0 },
+  ];
+  colSim.update(0.02, [], bounds);
+  assert.ok(colSim.marbles[0].vx < 0, 'left marble should bounce left');
+  assert.ok(colSim.marbles[1].vx > 0, 'right marble should bounce right');
+
+  // Bumper launch, spinner rotation, and chime bell ring!
+  const rgSim = new EffectsSim();
+  const rgTiles = makeTiles([
+    { shape: 'bumper', gx: 10, gy: 4, color: 'ruby' },
+    { shape: 'spinner', gx: 16, gy: 4, color: 'amber' },
+    { shape: 'chime_bell', gx: 22, gy: 4, color: 'amethyst' },
+  ]);
+  rgSim.marbles = [
+    { x: 11, y: 6.2, vx: 0, vy: -8, r: 0.42, spin: 0, color: '#FF5C8A', trail: [], age: 0, lastSoundAt: 0 },
+    { x: 17.6, y: 5.5, vx: 0, vy: -7, r: 0.42, spin: 0, color: '#4CE0F0', trail: [], age: 0, lastSoundAt: 0 },
+    { x: 23, y: 5.0, vx: 3, vy: 0, r: 0.42, spin: 0, color: '#FFD34A', trail: [], age: 0, lastSoundAt: 0 },
+  ];
+  for (let i = 0; i < 15; i += 1) {
+    rgSim.update(0.02, rgTiles, bounds);
+  }
+  assert.ok(rgSim.bumperPops.size > 0 || rgSim.marbles[0].vy > 0, 'bumper should bounce marble upward');
+  assert.ok(Math.abs(rgSim.spinnerStates.get(2).omega) > 0.5, 'spinner should gain angular velocity');
+  assert.ok(rgSim.bellStates.get(3).ring > 0, 'chime bell should ring when marble passes through');
 });
 
 test('sandbox bounds allow 36x22 placement while default puzzle bounds reject it', () => {

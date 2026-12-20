@@ -25,10 +25,12 @@ export function computeStageMetrics(viewW, viewH, opts = {}) {
   } = opts;
   const portrait = viewH > viewW;
   const topSafe = viewW <= 680 ? 106 : Math.max(72, Math.min(96, viewH * 0.105));
-  const bottomSafe = tallTray && viewW < 1024
+  const bottomSafe = tallTray
     ? portrait
       ? Math.max(182, Math.min(220, viewH * 0.21))
-      : Math.max(156, Math.min(194, viewH * 0.22))
+      : viewW < 1024
+      ? Math.max(156, Math.min(194, viewH * 0.22))
+      : Math.max(166, Math.min(190, viewH * 0.21))
     : portrait
     ? Math.max(150, Math.min(188, viewH * 0.175))
     : Math.max(114, Math.min(138, viewH * 0.165));
@@ -41,7 +43,8 @@ export function computeStageMetrics(viewW, viewH, opts = {}) {
   const boardW = unit * viewCols;
   const boardH = unit * viewRows;
   const originX = viewW / 2 - centerGx * unit;
-  const groundY = viewH - bottomSafe - Math.max(0, (availH - boardH) * 0.22);
+  const groundY = viewH - bottomSafe - 14;
+  const visibleRows = Math.max(viewRows, Math.floor((groundY - topSafe) / unit));
 
   return {
     viewW,
@@ -56,6 +59,7 @@ export function computeStageMetrics(viewW, viewH, opts = {}) {
     portrait,
     viewCols,
     viewRows,
+    visibleRows,
     centerGx,
   };
 }
@@ -174,6 +178,37 @@ function buildShapePath(ctx, tile, m, offsetPx = 0) {
     ctx.bezierCurveTo(x + w * 0.75, y, x + w, y + h * 0.16, x + w, y + h);
     ctx.closePath();
     return { x, y, w, h, isDome: true };
+  }
+
+  if (shape === 'quarter_pipe') {
+    // Build smooth concave quarter-circle chute honoring flipX and rot!
+    const { gx, gy, flipX = false } = tile;
+    const steps = 10;
+    const localPts = [{ x: 0, y: 0 }, { x: 0, y: 2 }];
+    for (let i = 0; i <= steps; i += 1) {
+      const a = Math.PI + (Math.PI / 2) * (i / steps);
+      localPts.push({ x: 2 + Math.cos(a) * 2, y: 2 + Math.sin(a) * 2 });
+    }
+    const rad = (-r * Math.PI) / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    const transformed = localPts.map((pt) => {
+      const fx = flipX ? 2 - pt.x : pt.x;
+      const dx = fx - 1;
+      const dy = pt.y - 1;
+      return {
+        x: gx + 1 + dx * cosR - dy * sinR,
+        y: gy + 1 + dx * sinR + dy * cosR,
+      };
+    });
+    transformed.forEach((pt, idx) => {
+      const sx = m.originX + pt.x * m.unit + offsetPx;
+      const sy = m.groundY - pt.y * m.unit + offsetPx;
+      if (idx === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+    ctx.closePath();
+    return { x, y, w, h, isQuarterPipe: true, curvePts: transformed.slice(2) };
   }
 
   if (shape === 'gothic_arch') {
@@ -326,11 +361,173 @@ export function drawTile(ctx, tile, m, opts = {}) {
     bounce = 1,
     t = 0,
     highlight = false,
+    layerPreview = false,
+    sim = null,
   } = opts;
 
   const col = COLORS[tile.color] || COLORS.sapphire;
   const b = getTileBounds(tile);
   const center = worldToScreen(b.cx, b.cy, m);
+
+  // Special interactive Rube Goldberg pieces!
+  if (tile.shape === 'bumper' || tile.shape === 'spinner' || tile.shape === 'chime_bell') {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (wobble !== 0 || bounce !== 1) {
+      ctx.translate(center.x, center.y);
+      if (wobble !== 0) ctx.rotate(wobble);
+      if (bounce !== 1) ctx.scale(bounce, bounce);
+      ctx.translate(-center.x, -center.y);
+    }
+
+    if (tile.shape === 'bumper') {
+      const pop = sim?.bumperPops?.get(tile.id) || 0;
+      const rad = m.unit * (0.68 + pop * 0.16);
+      if (nightMix > 0.08 || pop > 0.05) {
+        const gg = ctx.createRadialGradient(center.x, center.y, rad * 0.2, center.x, center.y, rad * 1.9);
+        gg.addColorStop(0, col.glow);
+        gg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, rad * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = col.fillSolid;
+      ctx.strokeStyle = highlight ? '#FFF399' : col.deep;
+      ctx.lineWidth = Math.max(2.6, m.unit * 0.11);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Springy golden cushion center
+      ctx.fillStyle = pop > 0.1 ? '#FFF4A8' : '#FFE05A';
+      ctx.strokeStyle = '#9E680A';
+      ctx.lineWidth = Math.max(1.8, m.unit * 0.07);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, rad * 0.64, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4-point sparkle star
+      ctx.fillStyle = '#FFFFFF';
+      const sr = rad * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y - sr);
+      ctx.lineTo(center.x + sr * 0.32, center.y - sr * 0.32);
+      ctx.lineTo(center.x + sr, center.y);
+      ctx.lineTo(center.x + sr * 0.32, center.y + sr * 0.32);
+      ctx.lineTo(center.x, center.y + sr);
+      ctx.lineTo(center.x - sr * 0.32, center.y + sr * 0.32);
+      ctx.lineTo(center.x - sr, center.y);
+      ctx.lineTo(center.x - sr * 0.32, center.y - sr * 0.32);
+      ctx.closePath();
+      ctx.fill();
+    } else if (tile.shape === 'spinner') {
+      const sp = sim?.spinnerStates?.get(tile.id);
+      const ang = sp ? sp.angle : t * 0.6;
+      const arm = m.unit * 0.94;
+      const thick = Math.max(7, m.unit * 0.32);
+      ctx.save();
+      ctx.translate(center.x, center.y);
+      ctx.rotate(-ang); // world Y-up CCW -> screen CW flip
+      for (const offset of [0, Math.PI / 2]) {
+        ctx.save();
+        ctx.rotate(offset);
+        const pg = ctx.createLinearGradient(-arm, -thick / 2, arm, thick / 2);
+        pg.addColorStop(0, col.light);
+        pg.addColorStop(0.5, col.fillSolid);
+        pg.addColorStop(1, col.deep);
+        ctx.fillStyle = pg;
+        ctx.strokeStyle = highlight ? '#FFF399' : col.deep;
+        ctx.lineWidth = Math.max(2, m.unit * 0.07);
+        ctx.beginPath();
+        ctx.roundRect(-arm, -thick / 2, arm * 2, thick, thick / 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#FFE05A';
+      ctx.strokeStyle = '#9E680A';
+      ctx.lineWidth = Math.max(2, m.unit * 0.07);
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(6, m.unit * 0.25), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (tile.shape === 'chime_bell') {
+      const bs = sim?.bellStates?.get(tile.id);
+      const swing = bs ? bs.angle : Math.sin(t * 2 + tile.gx) * 0.03;
+      const ring = bs ? bs.ring : 0;
+      const x1 = m.originX + tile.gx * m.unit;
+      const x2 = x1 + b.w * m.unit;
+      const yTop = m.groundY - (tile.gy + 2) * m.unit;
+
+      // Top jewel support beam
+      ctx.fillStyle = col.fillSolid;
+      ctx.strokeStyle = highlight ? '#FFF399' : col.deep;
+      ctx.lineWidth = Math.max(2, m.unit * 0.07);
+      ctx.beginPath();
+      ctx.roundRect(x1, yTop - m.unit * 0.14, x2 - x1, m.unit * 0.28, m.unit * 0.12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Swinging tuned bell!
+      ctx.save();
+      ctx.translate(center.x, yTop + m.unit * 0.1);
+      ctx.rotate(-swing);
+      if (ring > 0.04) {
+        ctx.strokeStyle = col.light;
+        ctx.globalAlpha = alpha * ring * 0.85;
+        ctx.lineWidth = 3;
+        const rr = m.unit * (0.7 + (1 - ring) * 1.15);
+        ctx.beginPath();
+        ctx.arc(0, m.unit * 0.8, rr, -0.5, 0.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, m.unit * 0.8, rr, Math.PI - 0.5, Math.PI + 0.5);
+        ctx.stroke();
+        ctx.globalAlpha = alpha;
+      }
+      ctx.strokeStyle = '#9E680A';
+      ctx.lineWidth = Math.max(2, m.unit * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, m.unit * 0.35);
+      ctx.stroke();
+      const bg = ctx.createLinearGradient(-m.unit * 0.5, 0, m.unit * 0.5, m.unit);
+      bg.addColorStop(0, col.light);
+      bg.addColorStop(0.55, col.fillSolid);
+      bg.addColorStop(1, col.deep);
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = col.deep;
+      ctx.beginPath();
+      ctx.moveTo(-m.unit * 0.32, m.unit * 0.38);
+      ctx.quadraticCurveTo(0, m.unit * 0.08, m.unit * 0.32, m.unit * 0.38);
+      ctx.lineTo(m.unit * 0.56, m.unit * 1.16);
+      ctx.lineTo(-m.unit * 0.56, m.unit * 1.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE05A';
+      ctx.strokeStyle = '#9E680A';
+      ctx.beginPath();
+      ctx.arc(0, m.unit * 1.24, Math.max(3, m.unit * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (layerPreview) {
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#E0B5FF';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(m.originX + tile.gx * m.unit, m.groundY - (tile.gy + b.h) * m.unit, b.w * m.unit, b.h * m.unit);
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    return;
+  }
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -487,7 +684,13 @@ export function drawTile(ctx, tile, m, opts = {}) {
       ctx.lineTo(x + w, y + h * 0.75);
     }
     ctx.stroke();
-  } else if (tile.shape === 'spire' || tile.shape === 'buttress' || tile.shape === 'flag_spire') {
+  } else if (
+    tile.shape === 'spire' ||
+    tile.shape === 'buttress' ||
+    tile.shape === 'flag_spire' ||
+    tile.shape === 'equi_tri' ||
+    tile.shape === 'long_ramp'
+  ) {
     const poly = getTilePolygon(tile).map((p) => worldToScreen(p.x, p.y, m));
     const cx = (poly[0].x + poly[1].x + poly[2].x) / 3;
     const cy = (poly[0].y + poly[1].y + poly[2].y) / 3;
@@ -503,6 +706,34 @@ export function drawTile(ctx, tile, m, opts = {}) {
     ctx.lineTo(poly[2].x * 0.76 + cx * 0.24, poly[2].y * 0.76 + cy * 0.24);
     ctx.closePath();
     ctx.stroke();
+  } else if (tile.shape === 'half_rect') {
+    const poly = getTilePolygon(tile).map((p) => worldToScreen(p.x, p.y, m));
+    ctx.beginPath();
+    ctx.moveTo((poly[0].x + poly[3].x) / 2, (poly[0].y + poly[3].y) / 2);
+    ctx.lineTo((poly[1].x + poly[2].x) / 2, (poly[1].y + poly[2].y) / 2);
+    ctx.moveTo((poly[0].x + poly[1].x) / 2, (poly[0].y + poly[1].y) / 2);
+    ctx.lineTo((poly[2].x + poly[3].x) / 2, (poly[2].y + poly[3].y) / 2);
+    ctx.stroke();
+  } else if (tile.shape === 'trapezoid' || tile.shape === 'diamond') {
+    const poly = getTilePolygon(tile).map((p) => worldToScreen(p.x, p.y, m));
+    const cx = poly.reduce((s, p) => s + p.x, 0) / poly.length;
+    const cy = poly.reduce((s, p) => s + p.y, 0) / poly.length;
+    ctx.beginPath();
+    for (const p of poly) {
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  } else if (tile.shape === 'quarter_pipe' && shapeInfo.curvePts) {
+    ctx.beginPath();
+    shapeInfo.curvePts.forEach((pt, idx) => {
+      const sp = worldToScreen(pt.x, pt.y, m);
+      if (idx === 0) ctx.moveTo(sp.x, sp.y);
+      else ctx.lineTo(sp.x, sp.y);
+    });
+    ctx.lineWidth = Math.max(3, m.unit * 0.14);
+    ctx.strokeStyle = col.rim;
+    ctx.stroke();
   } else if (tile.shape === 'battlement') {
     ctx.strokeRect(x + w * 0.14, y + h * 0.42, w * 0.72, h * 0.44);
   } else if (tile.shape === 'doorway') {
@@ -515,12 +746,16 @@ export function drawTile(ctx, tile, m, opts = {}) {
 
   // Crisp jewel outer rim border
   buildShapePath(ctx, tile, m);
-  ctx.strokeStyle = highlight ? '#FFF399' : col.deep;
-  ctx.lineWidth = highlight ? Math.max(3, m.unit * 0.12) : Math.max(2, m.unit * 0.085);
-  ctx.lineJoin = 'round';
-  if (tile.shape === 'gothic_arch') {
+  if (layerPreview) {
+    ctx.setLineDash([Math.max(5, m.unit * 0.2), Math.max(4, m.unit * 0.14)]);
+    ctx.strokeStyle = '#E8BEFF';
+    ctx.lineWidth = Math.max(3, m.unit * 0.12);
     ctx.stroke();
+    ctx.setLineDash([]);
   } else {
+    ctx.strokeStyle = highlight ? '#FFF399' : col.deep;
+    ctx.lineWidth = highlight ? Math.max(3, m.unit * 0.12) : Math.max(2, m.unit * 0.085);
+    ctx.lineJoin = 'round';
     ctx.stroke();
   }
 
@@ -652,7 +887,7 @@ export function drawTile(ctx, tile, m, opts = {}) {
   }
 
   // Silver magnet dots embedded along edges
-  if (tile.shape !== 'battlement' && tile.shape !== 'dome') {
+  if (tile.shape !== 'battlement' && tile.shape !== 'dome' && tile.shape !== 'quarter_pipe') {
     drawMagnetDots(ctx, tile, m, nightMix);
   }
 
@@ -1087,8 +1322,21 @@ function drawEffects(ctx, sim, m) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
+    // Spinning glass swirl stripe so marble rolling reads visibly!
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(mb.spin || 0);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = Math.max(1.8, r * 0.2);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, -0.5, 1.35);
+    ctx.stroke();
+    ctx.restore();
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -1168,6 +1416,56 @@ function drawReactionBurst(ctx, pos, charScale, timer, t) {
   ctx.restore();
 }
 
+function drawMarbleDropper(ctx, dropper, m, t) {
+  if (!dropper || !dropper.active) return;
+  const p = worldToScreen(dropper.x, dropper.y, m);
+  const s = Math.max(18, Math.min(34, m.unit * 0.92));
+  const bob = Math.sin(t * 3.4) * 3;
+  ctx.save();
+  ctx.translate(p.x, p.y + bob);
+
+  // Subtle bouncing down-arrow underneath
+  const arrowY = s * 1.15 + Math.abs(Math.sin(t * 4.5)) * 5;
+  ctx.strokeStyle = 'rgba(255, 240, 140, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.25, arrowY - 5);
+  ctx.lineTo(0, arrowY + 2);
+  ctx.lineTo(s * 0.25, arrowY - 5);
+  ctx.stroke();
+
+  // Soft funnel cloud body
+  const fg = ctx.createLinearGradient(0, -s * 0.9, 0, s * 0.9);
+  fg.addColorStop(0, '#FFFDF5');
+  fg.addColorStop(1, '#CFEAFF');
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = '#4B789E';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-s * 1.15, -s * 0.45);
+  ctx.quadraticCurveTo(0, -s * 1.15, s * 1.15, -s * 0.45);
+  ctx.lineTo(s * 0.42, s * 0.72);
+  ctx.lineTo(-s * 0.42, s * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 3 tiny glowing marbles peeking out of the funnel top
+  const cols = ['#FF5C8A', '#FFD34A', '#4CE0F0'];
+  [-0.5, 0, 0.5].forEach((ox, idx) => {
+    ctx.fillStyle = cols[idx];
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(ox * s, -s * 0.52 - (idx === 1 ? s * 0.14 : 0), s * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
 export function renderFrame(ctx, state, assets, sim, t) {
   const {
     viewW,
@@ -1178,9 +1476,11 @@ export function renderFrame(ctx, state, assets, sim, t) {
     drag,
     nightMix,
     selectedShape,
+    selectedTileId = null,
     tileBounces,
     pipState,
     rosieState,
+    charDrag = null,
     viewCols = GRID_COLS,
     viewRows = GRID_ROWS,
     centerGx = viewCols / 2,
@@ -1276,6 +1576,8 @@ export function renderFrame(ctx, state, assets, sim, t) {
       wobble,
       bounce: bounceScale,
       t,
+      highlight: selectedTileId === tile.id,
+      sim,
     });
   }
 
@@ -1317,13 +1619,16 @@ export function renderFrame(ctx, state, assets, sim, t) {
         gx: drag.snap.gx,
         gy: drag.snap.gy,
         rot: drag.snap.rot,
+        flipX: drag.snap.flipX,
         color: drag.color,
       };
       drawTile(ctx, ghost, m, {
         nightMix,
-        alpha: 0.42,
+        alpha: drag.snap.layered ? 0.56 : 0.42,
         t,
-        highlight: true,
+        highlight: !drag.snap.layered,
+        layerPreview: Boolean(drag.snap.layered),
+        sim,
       });
       drawMagnetLinks(ctx, drag.snap.magnetLinks, m, t);
     }
@@ -1335,6 +1640,7 @@ export function renderFrame(ctx, state, assets, sim, t) {
       gx: drag.wx - sz.w / 2,
       gy: drag.wy - sz.h / 2,
       rot: drag.rot,
+      flipX: drag.flipX,
       color: drag.color,
     };
     drawTile(ctx, floating, m, {
@@ -1343,11 +1649,25 @@ export function renderFrame(ctx, state, assets, sim, t) {
       lifted: true,
       bounce: drag.overTray ? 0.78 : 1.06,
       t,
+      sim,
     });
   }
 
-  // 9. Physics effects (rain, splashes, marbles, wind ribbons, confetti, sparkles)
+  // Character landing ring preview while carrying Pip or Rosie
+  if (charDrag && charDrag.landing) {
+    const lp = worldToScreen(charDrag.landing.x, charDrag.landing.y, m);
+    ctx.save();
+    ctx.strokeStyle = charDrag.landing.insidePortal ? '#FFE870' : '#7AE8B4';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(lp.x, lp.y + 3, Math.max(18, m.unit * 0.72), Math.max(6, m.unit * 0.22), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 9. Physics effects + draggable sky Marble Dropper!
   drawEffects(ctx, sim, m);
+  drawMarbleDropper(ctx, sim.dropper, m, t);
 
   return m;
 }

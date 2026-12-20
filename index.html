@@ -47,6 +47,7 @@
           <button id="btn-test-menu" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
           <div id="test-popover" class="popover hidden" role="menu">
             <button id="btn-test-marble" class="popover-btn" type="button" aria-label="Drop marbles"></button>
+            <button id="btn-clear-marbles" class="popover-btn" type="button" aria-label="Clear marbles"></button>
             <button id="btn-test-rain" class="popover-btn" type="button" aria-label="Toggle rain"></button>
             <button id="btn-test-wind" class="popover-btn" type="button" aria-label="Blow wind"></button>
           </div>
@@ -60,13 +61,27 @@
     <!-- Sunbeam optical color mixing badge (shown only on optical puzzles) -->
     <div id="sunbeam-badge" class="sunbeam-badge hidden" aria-hidden="true"></div>
 
-    <!-- Bottom floating cream-wood Magna-Tile tray -->
-    <div id="tile-tray" class="tray" aria-label="Tile tray">
-      <div id="tray-shapes" class="tray-shapes"></div>
-      <div class="tray-divider" aria-hidden="true"></div>
-      <button id="btn-rotate-tray" class="rotate-btn" type="button" aria-label="Rotate tile"></button>
-      <div class="tray-divider" aria-hidden="true"></div>
-      <div id="tray-colors" class="tray-colors"></div>
+    <!-- Bottom floating dock: category tabs (Free-Build) + Magna-Tile tray -->
+    <div id="tray-dock" class="tray-dock">
+      <div id="tray-categories" class="tray-categories hidden" role="tablist" aria-label="Shape categories"></div>
+      <div id="tile-tray" class="tray" aria-label="Tile tray">
+        <div id="tray-shapes" class="tray-shapes"></div>
+        <div class="tray-divider" aria-hidden="true"></div>
+        <div class="tray-transforms">
+          <button id="btn-rotate-tray" class="rotate-btn" type="button" aria-label="Rotate tile"></button>
+          <button id="btn-flip-tray" class="rotate-btn" type="button" aria-label="Flip tile"></button>
+        </div>
+        <div class="tray-divider" aria-hidden="true"></div>
+        <div id="tray-colors" class="tray-colors"></div>
+      </div>
+    </div>
+
+    <!-- Floating on-tile quick action halo (Turn, Flip, Paint, Delete) -->
+    <div id="tile-actions" class="tile-actions hidden" role="toolbar" aria-label="Tile actions">
+      <button id="btn-act-rotate" class="halo-btn" type="button" aria-label="Turn tile"></button>
+      <button id="btn-act-flip" class="halo-btn" type="button" aria-label="Flip tile"></button>
+      <button id="btn-act-paint" class="halo-btn paint-btn" type="button" aria-label="Paint tile"></button>
+      <button id="btn-act-delete" class="halo-btn del-btn" type="button" aria-label="Delete tile"></button>
     </div>
 
     <!-- Visual zero-reading Puzzle Map Overlay (2x5 blueprint cards) -->
