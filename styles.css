@@ -423,14 +423,6 @@ body {
   border-color: #E09BA7;
 }
 
-.paint-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
-}
-
 .tray-shapes {
   display: flex;
   align-items: center;
@@ -1169,5 +1161,300 @@ body {
 
   .tray-divider {
     display: none;
+  }
+}
+
+/* Sized for a 4-year-old's fingers. Kept last so it wins over the rules above. */
+.swatch-btn,
+.tray.sandbox-tray .swatch-btn {
+  width: 48px;
+  height: 48px;
+}
+
+.swatch-btn.selected {
+  transform: scale(1.06);
+}
+
+.tray-colors,
+.tray.sandbox-tray .tray-colors {
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(2, 48px);
+  gap: 8px;
+}
+
+.cat-tab {
+  min-width: 68px;
+  height: 46px;
+}
+
+.halo-btn {
+  width: 54px;
+  height: 54px;
+}
+
+.halo-btn svg {
+  width: 28px;
+  height: 28px;
+}
+
+.gallery-del {
+  width: 44px;
+  height: 44px;
+}
+
+/* The page blocks touch gestures, so scrolling lists must opt back in */
+.puzzle-grid,
+.gallery-grid {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.marble-btn {
+  position: fixed;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(18px + var(--safe-bottom));
+  z-index: 21;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 4px solid #2E93B8;
+  background: radial-gradient(circle at 35% 28%, #FFFFFF 0%, #C9F4FF 45%, #7FD6F2 100%);
+  box-shadow: 0 8px 20px rgba(30, 90, 120, 0.32), inset 0 3px 0 rgba(255, 255, 255, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.marble-btn svg {
+  width: 48px;
+  height: 48px;
+}
+
+.marble-btn:active {
+  transform: scale(0.9);
+}
+
+.marble-btn.inviting {
+  animation: invite 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes invite {
+  from { box-shadow: 0 8px 20px rgba(30, 90, 120, 0.32), 0 0 0 0 rgba(255, 214, 74, 0.9); }
+  to { box-shadow: 0 8px 20px rgba(30, 90, 120, 0.32), 0 0 0 12px rgba(255, 214, 74, 0.35); }
+}
+
+.shake {
+  animation: shakeNo 0.4s ease-in-out;
+}
+
+@keyframes shakeNo {
+  25% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  75% { transform: translateX(-5px); }
+}
+
+@media (max-width: 900px) {
+  .tray-colors,
+  .tray.sandbox-tray .tray-colors {
+    grid-template-columns: repeat(6, 48px);
+    grid-template-rows: 48px;
+  }
+
+  .puzzle-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Keep the turn, flip and color buttons on one row when a puzzle has few shapes */
+@media (min-width: 601px) and (max-width: 900px) and (min-height: 501px) {
+  .tray {
+    min-width: 500px;
+  }
+}
+
+@media (max-width: 600px) {
+  .swatch-btn,
+  .tray.sandbox-tray .swatch-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .tray-colors,
+  .tray.sandbox-tray .tray-colors {
+    grid-template-columns: repeat(6, 36px);
+    grid-template-rows: 36px;
+    gap: 5px;
+  }
+
+  .tray-shapes.count-6 {
+    grid-template-columns: repeat(6, minmax(0, 48px));
+    justify-content: center;
+  }
+
+  .tray.sandbox-tray .rotate-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .cat-tab {
+    min-width: 58px;
+    height: 44px;
+  }
+
+  .puzzle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* No room beside the tray on a phone, so sit just above it */
+  .marble-btn {
+    width: 60px;
+    height: 60px;
+    right: 10px;
+    bottom: calc(var(--dock-height, 170px) + 6px);
+  }
+
+  .marble-btn svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Phone held sideways: one short row, with the category tabs beside the tray */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tray-dock {
+    flex-direction: row;
+    bottom: calc(6px + var(--safe-bottom));
+  }
+
+  .tray-categories {
+    flex-direction: column;
+    border-radius: 18px;
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .cat-tab {
+    min-width: 46px;
+    height: 28px;
+    padding: 0 6px;
+  }
+
+  .tray,
+  .tray.sandbox-tray {
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 20px;
+  }
+
+  .tray-shapes {
+    gap: 3px;
+  }
+
+  .shape-btn {
+    width: min(44px, 5.4vw);
+    height: 48px;
+  }
+
+  .shape-btn svg {
+    width: 82%;
+    height: 82%;
+  }
+
+  .rotate-btn {
+    width: 36px;
+    height: 48px;
+  }
+
+  .tray-colors,
+  .tray.sandbox-tray .tray-colors {
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(2, 38px);
+    gap: 5px;
+  }
+
+  .swatch-btn,
+  .tray.sandbox-tray .swatch-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .marble-btn {
+    width: 58px;
+    height: 58px;
+    right: calc(6px + var(--safe-right));
+    bottom: calc(var(--dock-height, 100px) + 6px);
+  }
+
+  .marble-btn svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Older 10-inch iPads held sideways: the tray fills the width, so sit just above it */
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 501px) {
+  .marble-btn {
+    bottom: calc(158px + var(--safe-bottom));
+  }
+}
+
+/* Name bubble for picture-only buttons (src/tooltips.js) */
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #FFF8E7;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(40, 24, 10, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.tooltip.show {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease;
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  left: var(--arrow-x, 50%);
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: inherit;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+.tooltip.below::after {
+  top: -5px;
+  bottom: auto;
+}
+
+.tooltip.beside::after {
+  top: calc(50% - 6px);
+  bottom: auto;
+  left: calc(100% - 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marble-btn.inviting {
+    animation: none;
   }
 }

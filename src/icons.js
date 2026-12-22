@@ -56,6 +56,16 @@ export function uiIcon(name) {
         <path d="M12 26h24a7 7 0 0 0 0-14 10 10 0 0 0-19-2A7 7 0 0 0 12 26z" fill="#BCE4FF" stroke="#436E96" stroke-width="2.6" stroke-linejoin="round"/>
         <path d="M16 32l-2 7M24 34l-2 8M32 32l-2 7" stroke="#2D8CF0" stroke-width="3.2" stroke-linecap="round"/>
       </svg>`;
+    case 'marbleDrop':
+      // Flat colors on purpose: a gradient shared with the hidden weather menu would not paint
+      return `<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+        <circle cx="15" cy="16" r="9" fill="#FF5C8A" stroke="#A51E44" stroke-width="2.4"/>
+        <circle cx="33" cy="16" r="9" fill="#FFD34A" stroke="#A66E08" stroke-width="2.4"/>
+        <circle cx="24" cy="31" r="10" fill="#9E6CFF" stroke="#532590" stroke-width="2.4"/>
+        <circle cx="12" cy="13" r="2.6" fill="#FFFFFF"/>
+        <circle cx="30" cy="13" r="2.6" fill="#FFFFFF"/>
+        <circle cx="20.5" cy="27.5" r="3" fill="#FFFFFF"/>
+      </svg>`;
     case 'marble':
       return `<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
         <defs>
@@ -416,6 +426,21 @@ export function puzzleMiniPreview(puzzle) {
       <rect x="14" y="34" width="60" height="8" rx="3" fill="#F5B727" stroke="#9E680A" stroke-width="2.2"/>
       <rect x="14" y="38" width="12" height="16" rx="2" fill="#2B84F0" stroke="#1950A4" stroke-width="2"/>
       <rect x="62" y="38" width="12" height="16" rx="2" fill="#2B84F0" stroke="#1950A4" stroke-width="2"/>
+    </svg>`;
+  }
+  if (puzzle.type === 'marble') {
+    const goal = puzzle.goals.includes('basket')
+      ? '<path d="M56 42h22l-4 15H60z" fill="#E0A458" stroke="#8A5A22" stroke-width="2.2" stroke-linejoin="round"/>'
+      : '<path d="M59 45a8 8 0 0 1 16 0l3 9H56l3-9z" fill="#FFD347" stroke="#9E680A" stroke-width="2.2"/><circle cx="67" cy="57" r="3" fill="#9E680A"/>';
+    const bell =
+      puzzle.goals.length > 1
+        ? '<path d="M59 15a6 6 0 0 1 12 0l2 7H57l2-7z" fill="#FFD347" stroke="#9E680A" stroke-width="2"/><circle cx="65" cy="25" r="2.4" fill="#9E680A"/>'
+        : '';
+    return `<svg viewBox="0 0 88 64" width="88" height="64" aria-hidden="true">
+      <path d="M12 26v30h38z" fill="#28B86B" stroke="#137A43" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="24" cy="18" r="8" fill="#FF5C8A" stroke="#A51E44" stroke-width="2"/>
+      <circle cx="21" cy="15" r="2.2" fill="#FFFFFF"/>
+      ${bell}${goal}
     </svg>`;
   }
   if (puzzle.type === 'bell') {

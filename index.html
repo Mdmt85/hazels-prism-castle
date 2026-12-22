@@ -34,27 +34,27 @@
       <div id="puzzle-progress" class="progress-pill hidden" aria-label="Puzzle progress"></div>
 
       <div id="sandbox-tools" class="pill-group sandbox-tools hidden" role="group" aria-label="Free-Build tools">
-        <button id="btn-zoom" class="hud-btn" type="button" aria-label="Toggle wide view"></button>
+        <button id="btn-zoom" data-tip="Zoom in / out" class="hud-btn" type="button" aria-label="Toggle wide view"></button>
         <div class="pill-divider" aria-hidden="true"></div>
-        <button id="btn-gallery" class="hud-btn" type="button" aria-label="Saved castles"></button>
+        <button id="btn-gallery" data-tip="My castles" class="hud-btn" type="button" aria-label="Saved castles"></button>
         <div class="pill-divider" aria-hidden="true"></div>
-        <button id="btn-snapshot" class="hud-btn" type="button" aria-label="Take photo"></button>
+        <button id="btn-snapshot" data-tip="Take a photo" class="hud-btn" type="button" aria-label="Take photo"></button>
       </div>
 
       <div class="hud-group hud-right">
-        <button id="btn-night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
+        <button id="btn-night" data-tip="Day / Night" class="hud-btn solo-pill" type="button" aria-label="Day and night lantern"></button>
         <div class="test-anchor">
-          <button id="btn-test-menu" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
+          <button id="btn-test-menu" data-tip="Weather &amp; marbles" class="hud-btn solo-pill" type="button" aria-label="Test weather and marbles"></button>
           <div id="test-popover" class="popover hidden" role="menu">
             <button id="btn-test-marble" class="popover-btn" type="button" aria-label="Drop marbles"></button>
             <button id="btn-clear-marbles" class="popover-btn" type="button" aria-label="Clear marbles"></button>
-            <button id="btn-test-rain" class="popover-btn" type="button" aria-label="Toggle rain"></button>
+            <button id="btn-test-rain" data-tip="Rain on / off" class="popover-btn" type="button" aria-label="Toggle rain"></button>
             <button id="btn-test-wind" class="popover-btn" type="button" aria-label="Blow wind"></button>
           </div>
         </div>
         <button id="btn-undo" class="hud-btn solo-pill" type="button" aria-label="Undo"></button>
-        <button id="btn-clear" class="hud-btn solo-pill danger-idle" type="button" aria-label="Clear board"></button>
-        <button id="btn-mute" class="hud-btn solo-pill compact-pill" type="button" aria-label="Sound"></button>
+        <button id="btn-clear" data-tip="Clear everything" class="hud-btn solo-pill danger-idle" type="button" aria-label="Clear board"></button>
+        <button id="btn-mute" data-tip="Sound on / off" class="hud-btn solo-pill compact-pill" type="button" aria-label="Sound"></button>
       </div>
     </div>
 
@@ -76,11 +76,13 @@
       </div>
     </div>
 
-    <!-- Floating on-tile quick action halo (Turn, Flip, Paint, Delete) -->
+    <!-- Big one-tap marble drop (Free-Build and marble puzzles) -->
+    <button id="btn-marble" class="marble-btn hidden" type="button" aria-label="Drop marbles"></button>
+
+    <!-- Floating on-tile quick action halo (Turn, Flip, Delete). Tapping a tray color paints the tile. -->
     <div id="tile-actions" class="tile-actions hidden" role="toolbar" aria-label="Tile actions">
       <button id="btn-act-rotate" class="halo-btn" type="button" aria-label="Turn tile"></button>
       <button id="btn-act-flip" class="halo-btn" type="button" aria-label="Flip tile"></button>
-      <button id="btn-act-paint" class="halo-btn paint-btn" type="button" aria-label="Paint tile"></button>
       <button id="btn-act-delete" class="halo-btn del-btn" type="button" aria-label="Delete tile"></button>
     </div>
 

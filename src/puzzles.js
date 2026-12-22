@@ -1,4 +1,4 @@
-// 10 progressive Castle & Cathedral Magna-Tile puzzles (zero reading required).
+// 13 progressive Castle & Cathedral Magna-Tile puzzles (zero reading required).
 // All coordinates are in Half-Units (HU): GRID_COLS = 24, GRID_ROWS = 14, gy = 0 is ground.
 
 import { PRIMARY_COLORS } from './config.js';
@@ -43,6 +43,20 @@ export const PUZZLES = [
     pipX: 9,
     rosieX: 15,
     suggestedShapes: ['pillar', 'square', 'doorway', 'spire'],
+  },
+  {
+    // One ramp under the dropper rolls the marble into Rosie's basket
+    id: 'marble-basket',
+    title: "Rosie's Marble Basket",
+    type: 'marble',
+    accent: 'turquoise',
+    goals: ['basket'],
+    dropper: { x: 8, y: 10 },
+    basket: { x: 14, w: 2.4, h: 1.4 },
+    shapes: ['long_ramp', 'buttress', 'square', 'half_rect'],
+    slots: [{ shape: 'long_ramp', gx: 6, gy: 0, rot: 0, flipX: false, tint: 'emerald' }],
+    pipX: 3.5,
+    rosieX: 16.8,
   },
   {
     id: 'rose-chapel',
@@ -106,6 +120,23 @@ export const PUZZLES = [
     ],
   },
   {
+    // The marble flies right off the first ramp: turn it back to ring the bell
+    id: 'marble-bell',
+    title: 'Marble Bell',
+    type: 'marble',
+    accent: 'amethyst',
+    goals: ['bell'],
+    dropper: { x: 9, y: 12 },
+    shapes: ['long_ramp', 'buttress', 'quarter_pipe', 'square', 'half_rect', 'bumper'],
+    fixed: [
+      { shape: 'long_ramp', gx: 8, gy: 6, rot: 0, color: 'sapphire' },
+      { shape: 'chime_bell', gx: 5, gy: 0, rot: 0, color: 'amber' },
+    ],
+    slots: [{ shape: 'long_ramp', gx: 13, gy: 2, rot: 0, flipX: true, tint: 'ruby' }],
+    pipX: 2,
+    rosieX: 20,
+  },
+  {
     id: 'brook-bridge',
     title: 'Brook Bridge',
     type: 'bridge',
@@ -145,6 +176,24 @@ export const PUZZLES = [
     pipX: 6.5,
     rosieX: 17.5,
     suggestedShapes: ['square', 'pillar', 'gothic_arch', 'spire'],
+  },
+  {
+    // Zig, zag, ding, plop! Only the first ramp is hinted
+    id: 'marble-zigzag',
+    title: 'Zig-Zag Marble Run',
+    type: 'marble',
+    accent: 'ruby',
+    goals: ['bell', 'basket'],
+    dropper: { x: 6, y: 12 },
+    basket: { x: 16, w: 2.4, h: 1.4 },
+    shapes: ['long_ramp', 'buttress', 'quarter_pipe', 'square', 'half_rect', 'bumper'],
+    fixed: [
+      { shape: 'long_ramp', gx: 5, gy: 7, rot: 0, color: 'sapphire' },
+      { shape: 'chime_bell', gx: 11, gy: 0, rot: 0, color: 'amethyst' },
+    ],
+    slots: [{ shape: 'long_ramp', gx: 10, gy: 4, rot: 0, flipX: true, tint: 'amber' }],
+    pipX: 1.5,
+    rosieX: 18.8,
   },
   {
     id: 'grand-cathedral',

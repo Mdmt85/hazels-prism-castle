@@ -154,8 +154,34 @@ export function getMagnetLinks(candidate, tiles, ignoreId = null) {
   return links;
 }
 
-export function canPlaceTile(candidate, tiles, ignoreId = null, bounds = DEFAULT_BOUNDS) {
+// Puzzle areas no tile may cover: Pip & Rosie's bodies in the rain, and Rosie's marble basket.
+export function getKeepOutPolys(puzzle) {
+  const box = (x1, y1, x2, y2) => [
+    { x: x1, y: y1 },
+    { x: x2, y: y1 },
+    { x: x2, y: y2 },
+    { x: x1, y: y2 },
+  ];
+  if (puzzle?.type === 'rain') {
+    return [puzzle.pipX, puzzle.rosieX].map((x) => box(x - 0.5, 0.1, x + 0.5, 1.6));
+  }
+  if (puzzle?.type === 'marble' && puzzle.basket) {
+    const { x, w, h } = puzzle.basket;
+    return [box(x - w / 2, 0, x + w / 2, h)];
+  }
+  return [];
+}
+
+export function coversKeepOut(tile, puzzle) {
+  // Doorways and bridge arches are hollow, so a character can stand inside one
+  if (puzzle?.type === 'rain' && (tile.shape === 'doorway' || tile.shape === 'bridge_arch')) return false;
+  const poly = getTilePolygon(tile);
+  return getKeepOutPolys(puzzle).some((area) => polygonsIntersectStrict(poly, area));
+}
+
+export function canPlaceTile(candidate, tiles, ignoreId = null, bounds = DEFAULT_BOUNDS, puzzle = null) {
   if (!isInsideBounds(candidate, bounds)) return false;
+  if (puzzle && coversKeepOut(candidate, puzzle)) return false;
   for (const other of tiles) {
     if (ignoreId !== null && other.id === ignoreId) continue;
     if (tilesOverlap(candidate, other)) return false;
@@ -170,6 +196,7 @@ export function findBlueprintMatch(slot, tiles, ignoreId = null) {
       t.shape === slot.shape &&
       t.gx === slot.gx &&
       t.gy === slot.gy &&
+      (slot.flipX === undefined || Boolean(t.flipX) === slot.flipX) &&
       (slot.rot === undefined || rotationsEquivalent(slot.shape, t.rot, slot.rot))
   );
 }
@@ -206,8 +233,8 @@ export function findBestSnap({
       const sb = getTileBounds({ shape: slot.shape, gx: slot.gx, gy: slot.gy, rot: slotRot });
       const dist = Math.hypot(wx - sb.cx, wy - sb.cy);
       if (dist <= bestSlotDist) {
-        const candidate = { shape, gx: slot.gx, gy: slot.gy, rot: slotRot, flipX: normFlip };
-        if (canPlaceTile(candidate, tiles, ignoreId, bounds)) {
+        const candidate = { shape, gx: slot.gx, gy: slot.gy, rot: slotRot, flipX: slot.flipX ?? normFlip };
+        if (canPlaceTile(candidate, tiles, ignoreId, bounds, puzzle)) {
           bestSlot = candidate;
           bestSlotDist = dist;
         }
@@ -235,7 +262,7 @@ export function findBestSnap({
       const gx = baseGx + dx;
       const gy = baseGy + dy;
       const candidate = { shape, gx, gy, rot: normRot, flipX: normFlip };
-      if (!canPlaceTile(candidate, tiles, ignoreId, bounds)) continue;
+      if (!canPlaceTile(candidate, tiles, ignoreId, bounds, puzzle)) continue;
 
       const dist = Math.hypot(gx - rawGx, gy - rawGy);
       if (dist > 4.2) continue;
@@ -535,7 +562,8 @@ export function isPositionSheltered(x, tiles = []) {
 
 function evaluateRainShelter(puzzle, tiles) {
   const grounded = getGroundedIds(tiles);
-  const groundedTiles = tiles.filter((t) => grounded.has(t.id));
+  // A tile standing on top of a character is not a roof, so it cannot shelter anyone
+  const groundedTiles = tiles.filter((t) => grounded.has(t.id) && !coversKeepOut(t, puzzle));
 
   const pip = checkSpanShelter(puzzle.pipX, groundedTiles);
   const rosie = checkSpanShelter(puzzle.rosieX, groundedTiles);
@@ -618,7 +646,8 @@ function evaluateBell(puzzle, tiles) {
   };
 }
 
-export function evaluatePuzzle(puzzle, tiles = []) {
+// marbleHits: Set of goal names ('bell', 'basket') the marbles have reached so far
+export function evaluatePuzzle(puzzle, tiles = [], marbleHits = new Set()) {
   if (!puzzle) {
     return { solved: false, type: 'sandbox' };
   }
@@ -651,6 +680,16 @@ export function evaluatePuzzle(puzzle, tiles = []) {
       return { type: 'bridge', ...evaluateBridge(puzzle, tiles) };
     case 'bell':
       return { type: 'bell', ...evaluateBell(puzzle, tiles) };
+    case 'marble': {
+      const filledCount = puzzle.goals.filter((g) => marbleHits.has(g)).length;
+      return {
+        type: 'marble',
+        solved: filledCount === puzzle.goals.length,
+        filledCount,
+        totalCount: puzzle.goals.length,
+        hits: [...marbleHits],
+      };
+    }
     default:
       return { solved: false, type: puzzle.type };
   }

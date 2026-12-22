@@ -22,10 +22,14 @@ export function computeStageMetrics(viewW, viewH, opts = {}) {
     viewRows = GRID_ROWS,
     centerGx = viewCols / 2,
     tallTray = false,
+    bottomInset = null,
   } = opts;
   const portrait = viewH > viewW;
   const topSafe = viewW <= 680 ? 106 : Math.max(72, Math.min(96, viewH * 0.105));
-  const bottomSafe = tallTray
+  // The live game passes the measured tray height; photos use the estimate below
+  const bottomSafe = bottomInset !== null
+    ? bottomInset
+    : tallTray
     ? portrait
       ? Math.max(182, Math.min(220, viewH * 0.21))
       : viewW < 1024
@@ -37,7 +41,7 @@ export function computeStageMetrics(viewW, viewH, opts = {}) {
   const sideSafe = portrait ? 12 : 28;
 
   const availW = Math.max(240, viewW - sideSafe * 2);
-  const availH = Math.max(220, viewH - topSafe - bottomSafe);
+  const availH = Math.max(150, viewH - topSafe - bottomSafe);
 
   const unit = Math.min(availW / viewCols, availH / viewRows);
   const boardW = unit * viewCols;
@@ -923,7 +927,7 @@ function drawGroundCaustics(ctx, tiles, m, nightMix) {
 }
 
 function drawBlueprintSlots(ctx, puzzle, tiles, m, t, selectedShape) {
-  if (!puzzle || puzzle.type !== 'blueprint' || !puzzle.slots) return;
+  if (!puzzle || !puzzle.slots) return;
   const pulse = 0.5 + 0.5 * Math.sin(t * 3.8);
 
   for (const slot of puzzle.slots) {
@@ -932,7 +936,7 @@ function drawBlueprintSlots(ctx, puzzle, tiles, m, t, selectedShape) {
     const col = COLORS[slot.tint || 'amber'] || COLORS.amber;
 
     ctx.save();
-    buildShapePath(ctx, { shape: slot.shape, gx: slot.gx, gy: slot.gy, rot: slot.rot || 0 }, m);
+    buildShapePath(ctx, { shape: slot.shape, gx: slot.gx, gy: slot.gy, rot: slot.rot || 0, flipX: Boolean(slot.flipX) }, m);
     ctx.fillStyle = isMatchSel
       ? `rgba(255, 244, 168, ${0.22 + pulse * 0.16})`
       : 'rgba(255, 250, 232, 0.22)';
@@ -943,6 +947,10 @@ function drawBlueprintSlots(ctx, puzzle, tiles, m, t, selectedShape) {
     }
     ctx.setLineDash([Math.max(5, m.unit * 0.22), Math.max(4, m.unit * 0.16)]);
     ctx.lineDashOffset = -t * 14;
+    // Darker line underneath keeps pale outlines visible against the sky
+    ctx.strokeStyle = 'rgba(96, 66, 32, 0.55)';
+    ctx.lineWidth = Math.max(4.5, m.unit * 0.16);
+    ctx.stroke();
     ctx.strokeStyle = isMatchSel ? '#FFD84D' : col.light;
     ctx.lineWidth = isMatchSel ? Math.max(2.6, m.unit * 0.11) : Math.max(2, m.unit * 0.08);
     ctx.stroke();
@@ -962,8 +970,80 @@ function drawBlueprintSlots(ctx, puzzle, tiles, m, t, selectedShape) {
   }
 }
 
+function drawMarbleGoals(ctx, puzzle, evalResult, m, t) {
+  const hits = evalResult?.hits || [];
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.6);
+  const halo = (cx, cy, r) => {
+    ctx.fillStyle = `rgba(255, 228, 110, ${0.24 + pulse * 0.2})`;
+    ctx.strokeStyle = `rgba(255, 200, 40, ${0.55 + pulse * 0.4})`;
+    ctx.lineWidth = Math.max(3, m.unit * 0.09);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * (1 + pulse * 0.06), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+  ctx.save();
+  const bell = (puzzle.fixed || []).find((f) => f.shape === 'chime_bell');
+  if (bell && !hits.includes('bell')) {
+    const c = worldToScreen(bell.gx + 1, bell.gy + 1, m);
+    halo(c.x, c.y, m.unit * 1.45);
+  }
+  if (puzzle.basket) {
+    const { x, w, h } = puzzle.basket;
+    const caught = hits.includes('basket');
+    const top = worldToScreen(x, h, m);
+    const base = worldToScreen(x, 0, m);
+    if (!caught) halo(top.x, (top.y + base.y) / 2, m.unit * 1.65);
+    const hw = (w / 2) * m.unit;
+    // Handle
+    ctx.strokeStyle = '#A86E2C';
+    ctx.lineWidth = Math.max(4, m.unit * 0.15);
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, hw * 0.78, m.unit * 0.95, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    if (caught) {
+      ['#FF5C8A', '#FFD34A', '#4CE0F0'].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(top.x + (i - 1) * m.unit * 0.62, top.y - m.unit * 0.08, m.unit * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+    // Woven body
+    ctx.fillStyle = '#E3AC63';
+    ctx.strokeStyle = '#8A5A22';
+    ctx.lineWidth = Math.max(2.4, m.unit * 0.07);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(top.x - hw, top.y);
+    ctx.lineTo(top.x + hw, top.y);
+    ctx.lineTo(top.x + hw * 0.76, base.y);
+    ctx.lineTo(top.x - hw * 0.76, base.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(138, 90, 34, 0.45)';
+    for (const f of [0.35, 0.68]) {
+      const y = top.y + (base.y - top.y) * f;
+      const half = hw * (1 - 0.24 * f) * 0.94;
+      ctx.beginPath();
+      ctx.moveTo(top.x - half, y);
+      ctx.lineTo(top.x + half, y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawPuzzleProps(ctx, puzzle, evalResult, m, t) {
   if (!puzzle) return;
+  if (puzzle.type === 'marble') {
+    drawMarbleGoals(ctx, puzzle, evalResult, m, t);
+    return;
+  }
 
   // Brook for Bridge puzzle
   if (puzzle.type === 'bridge') {
@@ -1486,8 +1566,9 @@ export function renderFrame(ctx, state, assets, sim, t) {
     centerGx = viewCols / 2,
     gridCols = GRID_COLS,
     tallTray = false,
+    bottomInset = null,
   } = state;
-  const m = computeStageMetrics(viewW, viewH, { viewCols, viewRows, centerGx, tallTray });
+  const m = computeStageMetrics(viewW, viewH, { viewCols, viewRows, centerGx, tallTray, bottomInset });
 
   ctx.clearRect(0, 0, viewW, viewH);
 
@@ -1685,6 +1766,7 @@ export function renderSnapshotDataUrl(state, assets, sim, t) {
       viewH: 900,
       drag: null,
       tallTray: false,
+      bottomInset: null,
     },
     assets,
     sim,

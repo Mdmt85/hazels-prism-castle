@@ -23,6 +23,7 @@ import {
   isCharacterSupported,
   isPositionSheltered,
   tilesOverlap,
+  coversKeepOut,
 } from '../src/engine.js';
 import { EffectsSim } from '../src/physics.js';
 import { PUZZLES } from '../src/puzzles.js';
@@ -35,6 +36,7 @@ function makeTiles(specs) {
     gx: s.gx,
     gy: s.gy,
     rot: s.rot || 0,
+    flipX: Boolean(s.flipX),
   }));
 }
 
@@ -137,8 +139,8 @@ test('grounding BFS ignores floating tiles', () => {
   assert.equal(grounded.has(3), false);
 });
 
-test('all 10 puzzles fail empty and solve with valid architectures', () => {
-  assert.equal(PUZZLES.length, 10);
+test('all 13 puzzles fail empty and solve with valid architectures', () => {
+  assert.equal(PUZZLES.length, 13);
 
   for (const puzzle of PUZZLES) {
     assert.equal(evaluatePuzzle(puzzle, []).solved, false, `${puzzle.id} must not start solved`);
@@ -451,4 +453,73 @@ test('isPositionSheltered works for grounded Free-Build roofs and ignores floati
   ]);
   assert.equal(isPositionSheltered(12, grounded), true, 'under grounded big_square must be sheltered');
   assert.equal(isPositionSheltered(20, grounded), false, 'outside shelter must be exposed');
+});
+
+test('rain shelter needs a real roof, not a tile standing on Pip and Rosie', () => {
+  const rain = PUZZLES.find((p) => p.id === 'rainy-shelter');
+  const covered = makeTiles([
+    { shape: 'square', gx: 8, gy: 0 },
+    { shape: 'square', gx: 14, gy: 0 },
+  ]);
+  assert.equal(evaluatePuzzle(rain, covered).solved, false);
+
+  // Dropping a tile right on Pip slides it off his body
+  const snap = findBestSnap({ wx: rain.pipX, wy: 1, shape: 'square', tiles: [], puzzle: rain });
+  assert.ok(snap);
+  assert.equal(coversKeepOut({ shape: 'square', ...snap }, rain), false);
+
+  // Standing inside doorways is still a fair way to stay dry
+  const doorways = makeTiles([
+    { shape: 'doorway', gx: 8, gy: 0 },
+    { shape: 'doorway', gx: 14, gy: 0 },
+  ]);
+  assert.equal(evaluatePuzzle(rain, doorways).solved, true);
+});
+
+// Runs a marble puzzle for `seconds`, tapping the dropper `taps` times, and returns the goals hit
+function playMarbles(puzzle, placed, taps, seconds = 8) {
+  const bounds = { cols: 24, rows: 14 };
+  const sim = new EffectsSim();
+  const hits = new Set();
+  sim.onGoal = (g) => hits.add(g);
+  sim.startMarblePuzzle(puzzle, bounds);
+  const tiles = makeTiles([...(puzzle.fixed || []), ...placed]);
+  const pals = [{ x: puzzle.pipX, y: 0 }, { x: puzzle.rosieX, y: 0 }];
+  for (let f = 0; f < 60 * seconds + taps * 18; f += 1) {
+    if (f % 18 === 0 && f / 18 < taps) sim.dropFromDropper(bounds, 3);
+    sim.update(1 / 60, tiles, bounds, pals);
+  }
+  return hits;
+}
+
+test('marble puzzles need building: mashing the button on an empty board never wins', () => {
+  for (const p of PUZZLES.filter((q) => q.type === 'marble')) {
+    for (let i = 0; i < 5; i += 1) {
+      const hits = playMarbles(p, [], 20);
+      assert.equal(evaluatePuzzle(p, [], hits).solved, false, p.id);
+    }
+  }
+});
+
+test('marble puzzles are won by their intended builds', () => {
+  const extra = { 'marble-zigzag': [{ shape: 'long_ramp', gx: 4, gy: 0, rot: 0 }] };
+  for (const p of PUZZLES.filter((q) => q.type === 'marble')) {
+    const build = [...p.slots, ...(extra[p.id] || [])];
+    const all = [...(p.fixed || []), ...build];
+    for (const t of build) {
+      assert.equal(coversKeepOut(t, p), false);
+      assert.equal(all.some((o) => o !== t && tilesOverlap(o, t)), false, `${p.id} overlap`);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const hits = playMarbles(p, build, 3);
+      assert.equal(evaluatePuzzle(p, [], hits).solved, true, p.id);
+    }
+  }
+});
+
+test('blueprint hints that care about direction snap a ramp the right way round', () => {
+  const p = PUZZLES.find((q) => q.id === 'marble-bell');
+  const snap = findBestSnap({ wx: 15, wy: 3, shape: 'long_ramp', flipX: false, tiles: makeTiles(p.fixed), puzzle: p });
+  assert.equal(snap.snappedToBlueprint, true);
+  assert.equal(snap.flipX, true);
 });

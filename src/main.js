@@ -17,7 +17,6 @@ import {
   normalizeRot,
 } from './config.js';
 import {
-  canPlaceTile,
   evaluatePuzzle,
   findBestSnap,
   findCharacterLanding,
@@ -53,11 +52,16 @@ import {
   tileTrayIcon,
   uiIcon,
 } from './icons.js';
+import { initTooltips } from './tooltips.js';
+
+initTooltips(document.getElementById('app'));
 
 const STORAGE_SANDBOX_KEY = 'hazel-prism-castle-sandbox-v1';
 const STORAGE_STARS_KEY = 'hazel-prism-castle-stars-v1';
 const STORAGE_GALLERY_KEY = 'hazel-prism-castle-gallery-v1';
-const MAX_GALLERY_SLOTS = 6;
+const STORAGE_PROGRESS_KEY = 'hazel-prism-castle-puzzle-progress-v1';
+const MIN_GALLERY_SLOTS = 6;
+const MAX_GALLERY_SLOTS = 60;
 
 const STARTER_PALACE_TILES = [
   // Ground level (y=0)
@@ -88,7 +92,9 @@ const STARTER_PALACE_TILES = [
 
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
+const trayDockEl = document.getElementById('tray-dock');
 const tileTrayEl = document.getElementById('tile-tray');
+const btnMarble = document.getElementById('btn-marble');
 const trayCategoriesEl = document.getElementById('tray-categories');
 const trayShapesEl = document.getElementById('tray-shapes');
 const trayColorsEl = document.getElementById('tray-colors');
@@ -97,7 +103,6 @@ const btnFlipTray = document.getElementById('btn-flip-tray');
 const tileActionsEl = document.getElementById('tile-actions');
 const btnActRotate = document.getElementById('btn-act-rotate');
 const btnActFlip = document.getElementById('btn-act-flip');
-const btnActPaint = document.getElementById('btn-act-paint');
 const btnActDelete = document.getElementById('btn-act-delete');
 const btnPuzzleMap = document.getElementById('btn-puzzle-map');
 const btnFreeBuild = document.getElementById('btn-free-build');
@@ -164,6 +169,9 @@ let tiles = [];
 let sandboxTiles = [];
 let gallery = [];
 let stars = {};
+let puzzleProgress = {}; // puzzleId -> her unfinished tiles
+let marbleHits = new Set(); // goals reached in the current marble puzzle
+let bottomInset = null; // measured space under the ground line, set by measureDock
 let undoStack = [];
 let nextId = 1;
 let selectedShape = 'square';
@@ -214,6 +222,12 @@ function loadPersistence() {
     stars = {};
   }
   try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_PROGRESS_KEY) || '{}');
+    if (parsed && typeof parsed === 'object') puzzleProgress = parsed;
+  } catch {
+    puzzleProgress = {};
+  }
+  try {
     const rawSandbox = localStorage.getItem(STORAGE_SANDBOX_KEY);
     if (rawSandbox) {
       const parsed = JSON.parse(rawSandbox);
@@ -260,11 +274,32 @@ function saveSandbox() {
   }
 }
 
+// Saves her work after every change, in whichever mode she is in
+function saveBoard() {
+  if (mode === 'sandbox') {
+    saveSandbox();
+    return;
+  }
+  const own = tiles.filter((t) => !t.fixed);
+  if (own.length > 0) puzzleProgress[currentPuzzle().id] = cloneTiles(own);
+  else delete puzzleProgress[currentPuzzle().id];
+  savePuzzleProgress();
+}
+
+function savePuzzleProgress() {
+  try {
+    localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(puzzleProgress));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function saveGallery() {
   try {
     localStorage.setItem(STORAGE_GALLERY_KEY, JSON.stringify(gallery));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
@@ -278,6 +313,33 @@ function saveStars() {
 
 function currentPuzzle() {
   return mode === 'puzzle' ? PUZZLES[currentPuzzleIndex] : null;
+}
+
+// The first puzzle without stars, starting at `from` and wrapping around
+function nextUnsolvedIndex(from = 0) {
+  for (let i = 0; i < PUZZLES.length; i += 1) {
+    const idx = (from + i) % PUZZLES.length;
+    if (!stars[PUZZLES[idx].id]) return idx;
+  }
+  return from % PUZZLES.length;
+}
+
+function fixedTilesFor(puzzle) {
+  return (puzzle?.fixed || []).map((t) => ({ ...t, id: nextId++, fixed: true }));
+}
+
+function cancelDrags() {
+  drag = null;
+  dropperDrag = null;
+  charDrag = null;
+  tileTrayEl.classList.remove('recycle-hot');
+}
+
+// Fit the meadow above the real tray, so no screen shape can hide the ground
+function measureDock() {
+  const top = trayDockEl.getBoundingClientRect().top;
+  bottomInset = Math.round(viewH - top + 22);
+  document.documentElement.style.setProperty('--dock-height', `${Math.round(viewH - top)}px`);
 }
 
 function cloneTiles(list) {
@@ -304,6 +366,7 @@ function syncHudIcons() {
   btnNight.innerHTML = uiIcon('lantern');
   btnTestMenu.innerHTML = uiIcon('test');
   btnTestMarble.innerHTML = uiIcon('marble');
+  btnMarble.innerHTML = uiIcon('marbleDrop');
   btnClearMarbles.innerHTML = uiIcon('sweepMarbles');
   btnTestRain.innerHTML = uiIcon('rain');
   btnTestWind.innerHTML = uiIcon('wind');
@@ -331,11 +394,6 @@ function syncHudIcons() {
   btnCloseSnapshot.innerHTML = uiIcon('close');
 }
 
-function updateActPaintDot() {
-  const c = COLORS[selectedColor] || COLORS.ruby;
-  btnActPaint.innerHTML = `<span class="paint-dot" style="background:radial-gradient(circle at 35% 30%, ${c.light}, ${c.fillSolid})"></span>`;
-}
-
 function positionTileActions() {
   if (selectedTileId === null || drag || charDrag || dropperDrag) {
     tileActionsEl.classList.add('hidden');
@@ -350,7 +408,6 @@ function positionTileActions() {
   const def = SHAPES[tile.shape];
   btnActRotate.classList.toggle('hidden', !def?.rotatable);
   btnActFlip.classList.toggle('hidden', !def?.flippable);
-  updateActPaintDot();
 
   const b = getTileBounds(tile);
   const topPt = worldToScreen(b.cx, b.y2, lastMetrics);
@@ -367,7 +424,10 @@ function renderTray() {
   trayCategoriesEl.classList.toggle('hidden', !isSandbox);
   tileTrayEl.classList.toggle('sandbox-tray', isSandbox);
 
-  let shapeList = SHAPE_ORDER;
+  btnMarble.classList.toggle('hidden', !isSandbox && puzzle?.type !== 'marble');
+  btnMarble.classList.toggle('inviting', puzzle?.type === 'marble');
+
+  let shapeList = puzzle?.shapes || SHAPE_ORDER;
   if (isSandbox) {
     trayCategoriesEl.innerHTML = '';
     for (const cat of SANDBOX_CATEGORIES) {
@@ -401,7 +461,7 @@ function renderTray() {
   }
 
   trayShapesEl.innerHTML = '';
-  trayShapesEl.classList.toggle('count-6', shapeList.length === 6);
+  trayShapesEl.classList.toggle('count-6', shapeList.length <= 6);
   for (const key of shapeList) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -434,12 +494,21 @@ function renderTray() {
       unlockAudio();
       if (!isAllowed) return;
       selectedColor = cKey;
-      playRotate();
+      if (!paintSelectedTile(cKey)) playRotate();
       renderTray();
-      updateActPaintDot();
     });
     trayColorsEl.appendChild(sw);
   }
+  measureDock();
+}
+
+// Highlight a shape without rebuilding the buttons, so the one under her finger stays put
+function updateTraySelection() {
+  for (const btn of trayShapesEl.children) {
+    btn.classList.toggle('selected', btn.dataset.shape === selectedShape);
+  }
+  btnRotateTray.disabled = !SHAPES[selectedShape]?.rotatable;
+  btnFlipTray.disabled = !SHAPES[selectedShape]?.flippable;
 }
 
 function renderPuzzleProgress() {
@@ -452,8 +521,8 @@ function renderPuzzleProgress() {
   }
 
   puzzleProgressEl.classList.remove('hidden');
-  if (puzzle.type === 'blueprint' && puzzle.slots) {
-    const total = evalResult.totalCount ?? puzzle.slots.length;
+  if (puzzle.type === 'blueprint' || puzzle.type === 'marble') {
+    const total = evalResult.totalCount ?? 0;
     const filled = evalResult.filledCount ?? 0;
     if (total <= 8) {
       let dots = '';
@@ -546,7 +615,8 @@ function checkAutoZoomForTiles() {
 
 function renderGallery() {
   galleryGridEl.innerHTML = '';
-  for (let i = 0; i < MAX_GALLERY_SLOTS; i += 1) {
+  const slotCount = Math.max(MIN_GALLERY_SLOTS, Math.min(MAX_GALLERY_SLOTS, gallery.length + 1));
+  for (let i = 0; i < slotCount; i += 1) {
     const slot = gallery[i];
     if (!slot) {
       const empty = document.createElement('div');
@@ -613,13 +683,31 @@ function saveCurrentToGallery() {
       flipX: Boolean(t.flipX),
     })),
   };
-  gallery.unshift(entry);
-  if (gallery.length > MAX_GALLERY_SLOTS) {
-    gallery = gallery.slice(0, MAX_GALLERY_SLOTS);
+  // Tapping Save again on the same castle should not fill the album with copies
+  const alreadySaved = gallery.length > 0 && JSON.stringify(gallery[0].tiles) === JSON.stringify(entry.tiles);
+  if (!alreadySaved) {
+    // Never drop an old castle to make room: say no instead
+    if (gallery.length >= MAX_GALLERY_SLOTS) {
+      refuseGallerySave();
+      return;
+    }
+    gallery.unshift(entry);
+    if (!saveGallery()) {
+      gallery.shift();
+      refuseGallerySave();
+      return;
+    }
   }
-  saveGallery();
   playSnap('emerald', true);
   renderGallery();
+  galleryGridEl.scrollTop = 0;
+}
+
+function refuseGallerySave() {
+  playRecycle();
+  btnGallerySave.classList.remove('shake');
+  void btnGallerySave.offsetWidth;
+  btnGallerySave.classList.add('shake');
 }
 
 function loadGallerySlot(slotId) {
@@ -642,7 +730,7 @@ function loadGallerySlot(slotId) {
   btnZoom.innerHTML = uiIcon('zoomOut');
   btnZoom.classList.remove('active-zoom');
   checkAutoZoomForTiles();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(false);
   playSnap('sapphire', false);
 }
@@ -681,13 +769,18 @@ function takeSnapshot() {
 
 function refreshEvaluation(triggerSideEffects = false) {
   const p = currentPuzzle();
-  evalResult = evaluatePuzzle(p, tiles);
+  evalResult = evaluatePuzzle(p, tiles, marbleHits);
 
   if (p && p.type === 'sunbeam') {
     if (triggerSideEffects && evalResult.mixedColor !== lastMixedColor && evalResult.mixedColor !== 'sun') {
       playSunMix();
     }
     lastMixedColor = evalResult.mixedColor;
+  }
+
+  if (p && evalResult.solved && puzzleProgress[p.id]) {
+    delete puzzleProgress[p.id]; // finished, so next time starts fresh
+    savePuzzleProgress();
   }
 
   if (p && evalResult.solved && !puzzleSolvedFlag) {
@@ -709,9 +802,19 @@ function refreshEvaluation(triggerSideEffects = false) {
 }
 
 function loadPuzzle(idx) {
+  cancelDrags();
   mode = 'puzzle';
   currentPuzzleIndex = Math.max(0, Math.min(PUZZLES.length - 1, idx));
-  tiles = [];
+  const puzzle = PUZZLES[currentPuzzleIndex];
+  const unfinished = Array.isArray(puzzleProgress[puzzle.id]) ? puzzleProgress[puzzle.id] : [];
+  tiles = [...fixedTilesFor(puzzle), ...unfinished.map((t) => ({ ...t, id: nextId++ }))];
+  marbleHits = new Set();
+  if (puzzle.shapes) {
+    // Start with the most useful piece in hand, facing its usual way
+    selectedShape = puzzle.shapes[0];
+    trayRot = 0;
+    trayFlipX = false;
+  }
   undoStack = [];
   puzzleSolvedFlag = false;
   lastMixedColor = 'sun';
@@ -722,7 +825,8 @@ function loadPuzzle(idx) {
   selectedTileId = null;
   tileActionsEl.classList.add('hidden');
   sim.clearTransients();
-  sim.setRain(PUZZLES[currentPuzzleIndex].type === 'rain');
+  if (puzzle.type === 'marble') sim.startMarblePuzzle(puzzle, activeBounds());
+  sim.setRain(puzzle.type === 'rain');
   btnTestRain.classList.toggle('active', sim.rainActive);
   btnPuzzleMap.classList.add('active');
   btnFreeBuild.classList.remove('active');
@@ -734,6 +838,7 @@ function loadPuzzle(idx) {
 
 function enterSandbox() {
   if (mode === 'sandbox') return;
+  cancelDrags();
   mode = 'sandbox';
   tiles = cloneTiles(sandboxTiles);
   undoStack = [];
@@ -769,6 +874,7 @@ function pointInPoly(px, py, poly) {
 function hitTestTile(wx, wy) {
   for (let i = tiles.length - 1; i >= 0; i -= 1) {
     const tile = tiles[i];
+    if (tile.fixed) continue; // part of the puzzle, not hers to move
     if (tile.shape === 'bumper' || tile.shape === 'spinner' || tile.shape === 'chime_bell') {
       const b = getTileBounds(tile);
       if (wx >= b.x1 && wx <= b.x2 && wy >= b.y1 && wy <= b.y2) return tile;
@@ -784,7 +890,7 @@ function isOverTray(clientX, clientY) {
   return (
     clientX >= rect.left - 18 &&
     clientX <= rect.right + 18 &&
-    clientY >= rect.top - 10 &&
+    clientY >= rect.top + 6 &&
     clientY <= rect.bottom + 24
   );
 }
@@ -799,8 +905,8 @@ function updateDragSnap(clientX, clientY, pointerType) {
   const w = screenToWorld(clientX, clientY - lift, lastMetrics);
   drag.wx = w.x;
   drag.wy = w.y;
-  drag.overTray = drag.existingId !== null && isOverTray(clientX, clientY);
-  tileTrayEl.classList.toggle('recycle-hot', drag.overTray);
+  drag.overTray = isOverTray(clientX, clientY);
+  tileTrayEl.classList.toggle('recycle-hot', drag.overTray && drag.existingId !== null);
 
   if (drag.overTray) {
     drag.snap = null;
@@ -820,13 +926,23 @@ function updateDragSnap(clientX, clientY, pointerType) {
   }
 }
 
+// One finger builds at a time. Extra fingers and resting palms are ignored, unless this is
+// a fresh first touch, which means the old drag's finger is already gone.
+function isBusyWithAnotherFinger(e) {
+  if (!drag && !charDrag && !dropperDrag) return false;
+  if (!e.isPrimary) return true;
+  cancelDrags();
+  return false;
+}
+
 function onTrayShapePointerDown(e, shapeKey) {
   unlockAudio();
   e.preventDefault();
+  if (isBusyWithAnotherFinger(e)) return;
   testPopover.classList.add('hidden');
   selectedShape = shapeKey;
   playPickup();
-  renderTray();
+  updateTraySelection();
 
   const rot = SHAPES[shapeKey].rotatable ? trayRot : 0;
   const flipX = SHAPES[shapeKey].flippable ? trayFlipX : false;
@@ -846,17 +962,17 @@ function onTrayShapePointerDown(e, shapeKey) {
     wy: w.y,
     startX: e.clientX,
     startY: e.clientY,
-    moved: true,
-    overTray: false,
+    moved: false, // a tap only picks the shape; dragging takes out a tile
+    overTray: true,
     snap: null,
     origTile: null,
   };
-  updateDragSnap(e.clientX, e.clientY, e.pointerType);
 }
 
 function onCanvasPointerDown(e) {
   unlockAudio();
   e.preventDefault();
+  if (isBusyWithAnotherFinger(e)) return;
   testPopover.classList.add('hidden');
 
   const w = screenToWorld(e.clientX, e.clientY, lastMetrics);
@@ -933,7 +1049,7 @@ function onGlobalPointerMove(e) {
     if (!dropperDrag.moved && Math.hypot(e.clientX - dropperDrag.startX, e.clientY - dropperDrag.startY) >= 8) {
       dropperDrag.moved = true;
     }
-    if (dropperDrag.moved) {
+    if (dropperDrag.moved && !sim.marblePuzzle) {
       const w = screenToWorld(e.clientX, e.clientY, lastMetrics);
       sim.moveDropper(w.x, w.y, activeBounds());
     }
@@ -972,7 +1088,7 @@ function onGlobalPointerUp(e) {
   if (dropperDrag && e.pointerId === dropperDrag.pointerId) {
     const activeDrop = dropperDrag;
     dropperDrag = null;
-    if (!activeDrop.moved) {
+    if (!activeDrop.moved || sim.marblePuzzle) {
       sim.dropFromDropper(activeBounds(), 3);
       playSnap('turquoise', false);
     }
@@ -1004,11 +1120,20 @@ function onGlobalPointerUp(e) {
   drag = null;
   tileTrayEl.classList.remove('recycle-hot');
 
-  // Short tap on an existing tile: open Floating Action Halo (Turn / Flip / Paint / Delete)!
+  // A tap on a tray shape has already picked it
+  if (active.fromTray && !active.moved) return;
+
+  // Short tap on an existing tile: open Floating Action Halo (Turn / Flip / Delete)!
   if (!active.fromTray && !active.moved && active.origTile) {
     selectedTileId = active.existingId;
     positionTileActions();
     playPickup();
+    return;
+  }
+
+  // New tile dragged back to the tray: she changed her mind
+  if (active.fromTray && active.overTray) {
+    playRecycle();
     return;
   }
 
@@ -1018,7 +1143,7 @@ function onGlobalPointerUp(e) {
     tiles = tiles.filter((t) => t.id !== active.existingId);
     if (selectedTileId === active.existingId) selectedTileId = null;
     playRecycle();
-    saveSandbox();
+    saveBoard();
     refreshEvaluation(true);
     return;
   }
@@ -1036,7 +1161,8 @@ function onGlobalPointerUp(e) {
           rot: active.snap.rot,
           flipX: Boolean(active.snap.flipX),
         };
-        selectedTileId = tiles[idx].id;
+        // Only a tap selects, so the next color she picks cannot repaint a tile she just moved
+        selectedTileId = null;
         tileBounces.set(tiles[idx].id, timeSec);
         const b = getTileBounds(tiles[idx]);
         sim.spawnSnapBurst(b.cx, b.cy, tiles[idx].color, 12);
@@ -1059,16 +1185,24 @@ function onGlobalPointerUp(e) {
       playSnap(newTile.color, active.snap.snappedToBlueprint);
       checkAutoZoomForTiles();
     }
-    saveSandbox();
+    saveBoard();
     refreshEvaluation(true);
   } else if (active.fromTray) {
     playRecycle();
   }
 }
 
+// The system took the touch away (palm, notification): put things back, never place by accident
+function onGlobalPointerCancel(e) {
+  if (charDrag && e.pointerId === charDrag.pointerId) onGlobalPointerUp(e);
+  const active = drag || dropperDrag;
+  if (active && e.pointerId === active.pointerId) cancelDrags();
+}
+
 function resizeCanvas() {
   viewW = window.innerWidth;
   viewH = window.innerHeight;
+  measureDock();
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(viewW * dpr);
   canvas.height = Math.round(viewH * dpr);
@@ -1079,7 +1213,7 @@ function resizeCanvas() {
     viewCols: viewColsCur,
     viewRows: viewRowsCur,
     centerGx: centerGxCur,
-    tallTray: mode === 'sandbox',
+    bottomInset,
   });
 }
 
@@ -1261,7 +1395,7 @@ function loop(nowMs) {
       viewRows: viewRowsCur,
       centerGx: centerGxCur,
       gridCols: activeBounds().cols,
-      tallTray: mode === 'sandbox',
+      bottomInset,
     },
     assets,
     sim,
@@ -1329,7 +1463,7 @@ btnGalleryNew.addEventListener('click', () => {
   if (mode !== 'sandbox') enterSandbox();
   pushUndo();
   tiles = [];
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(false);
   playRecycle();
   galleryOverlay.classList.add('hidden');
@@ -1349,7 +1483,7 @@ snapshotOverlay.addEventListener('click', (e) => {
 
 btnWelcomePuzzles.addEventListener('click', () => {
   unlockAudio();
-  loadPuzzle(0);
+  loadPuzzle(nextUnsolvedIndex());
   welcomeOverlay.classList.add('hidden');
   playSnap('sapphire', false);
 });
@@ -1377,6 +1511,19 @@ btnTestMenu.addEventListener('click', (e) => {
   unlockAudio();
   testPopover.classList.toggle('hidden');
 });
+
+btnMarble.addEventListener('click', () => {
+  unlockAudio();
+  sim.spawnMarbles(tiles, activeBounds());
+  playSnap('turquoise', false);
+});
+
+sim.onGoal = (goal) => {
+  const p = currentPuzzle();
+  if (p?.type !== 'marble' || !p.goals.includes(goal) || marbleHits.has(goal)) return;
+  marbleHits.add(goal);
+  refreshEvaluation(true);
+};
 
 btnTestMarble.addEventListener('click', () => {
   unlockAudio();
@@ -1409,14 +1556,14 @@ btnUndo.addEventListener('click', () => {
   if (undoStack.length === 0) return;
   tiles = undoStack.pop();
   playRecycle();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(false);
   updateUndoBtn();
 });
 
 btnClear.addEventListener('click', () => {
   unlockAudio();
-  if (tiles.length === 0) return;
+  if (!tiles.some((t) => !t.fixed)) return;
   if (!clearArmed) {
     clearArmed = true;
     btnClear.classList.add('confirm-clear');
@@ -1431,9 +1578,9 @@ btnClear.addEventListener('click', () => {
   clearTimeout(clearArmTimer);
   btnClear.classList.remove('confirm-clear');
   pushUndo();
-  tiles = [];
+  tiles = tiles.filter((t) => t.fixed);
   playRecycle();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(false);
 });
 
@@ -1461,7 +1608,7 @@ function rotateSelectedTile() {
   tiles[idx] = { ...target, gx: nx, gy: ny, rot: nextRot };
   tileBounces.set(target.id, timeSec);
   playRotate();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(true);
   positionTileActions();
 }
@@ -1476,7 +1623,7 @@ function flipSelectedTile() {
   tiles[idx] = { ...target, flipX: !target.flipX };
   tileBounces.set(target.id, timeSec);
   playRotate();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(true);
   positionTileActions();
 }
@@ -1508,20 +1655,20 @@ btnActFlip.addEventListener('click', () => {
   flipSelectedTile();
 });
 
-btnActPaint.addEventListener('click', () => {
-  unlockAudio();
-  if (selectedTileId === null) return;
+// Paints the tapped tile. Returns false when there was nothing to paint.
+function paintSelectedTile(color) {
   const idx = tiles.findIndex((t) => t.id === selectedTileId);
-  if (idx === -1) return;
+  if (idx === -1 || tiles[idx].color === color) return false;
   pushUndo();
-  tiles[idx] = { ...tiles[idx], color: selectedColor };
+  tiles[idx] = { ...tiles[idx], color };
   tileBounces.set(tiles[idx].id, timeSec);
-  playSnap(selectedColor, false);
+  playSnap(color, false);
   const b = getTileBounds(tiles[idx]);
-  sim.spawnSnapBurst(b.cx, b.cy, selectedColor, 8);
-  saveSandbox();
+  sim.spawnSnapBurst(b.cx, b.cy, color, 8);
+  saveBoard();
   refreshEvaluation(true);
-});
+  return true;
+}
 
 btnActDelete.addEventListener('click', () => {
   unlockAudio();
@@ -1531,7 +1678,7 @@ btnActDelete.addEventListener('click', () => {
   selectedTileId = null;
   tileActionsEl.classList.add('hidden');
   playRecycle();
-  saveSandbox();
+  saveBoard();
   refreshEvaluation(true);
 });
 
@@ -1543,15 +1690,25 @@ btnWinMap.addEventListener('click', () => {
 
 btnWinNext.addEventListener('click', () => {
   unlockAudio();
-  const next = (currentPuzzleIndex + 1) % PUZZLES.length;
-  loadPuzzle(next);
+  loadPuzzle(nextUnsolvedIndex(currentPuzzleIndex + 1));
 });
 
 // Canvas & global pointer listeners (prevent iPad scroll/zoom/callout)
 canvas.addEventListener('pointerdown', onCanvasPointerDown);
 window.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
 window.addEventListener('pointerup', onGlobalPointerUp);
-window.addEventListener('pointercancel', onGlobalPointerUp);
+window.addEventListener('pointercancel', onGlobalPointerCancel);
+// While a tile is in hand, a stray second finger must not press any button
+document.addEventListener(
+  'click',
+  (e) => {
+    if (drag?.moved || charDrag?.moved) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true
+);
 window.addEventListener('resize', resizeCanvas);
 document.addEventListener('click', (e) => {
   if (!testPopover.contains(e.target) && !btnTestMenu.contains(e.target)) {
@@ -1588,6 +1745,8 @@ window.__HAZEL_GAME__ = {
     pipPos: { x: pipState.x, y: pipState.y },
     rosiePos: { x: rosieState.x, y: rosieState.y },
     dropper: { ...sim.dropper },
+    puzzleSolved: puzzleSolvedFlag,
+    marbleHits: [...marbleHits],
     welcomeVisible: !welcomeOverlay.classList.contains('hidden'),
   }),
   getBounds: activeBounds,
@@ -1653,16 +1812,19 @@ window.__HAZEL_GAME__ = {
     }
   },
   setTiles: (list, { triggerEffects = false } = {}) => {
-    tiles = list.map((t) => ({
-      id: nextId++,
-      shape: t.shape,
-      color: t.color || t.tint || 'sapphire',
-      gx: t.gx,
-      gy: t.gy,
-      rot: t.rot || 0,
-      flipX: Boolean(t.flipX),
-    }));
-    saveSandbox();
+    tiles = [
+      ...fixedTilesFor(currentPuzzle()),
+      ...list.map((t) => ({
+        id: nextId++,
+        shape: t.shape,
+        color: t.color || t.tint || 'sapphire',
+        gx: t.gx,
+        gy: t.gy,
+        rot: t.rot || 0,
+        flipX: Boolean(t.flipX),
+      })),
+    ];
+    saveBoard();
     refreshEvaluation(triggerEffects);
   },
   setNight: (enabled) => {
@@ -1692,5 +1854,5 @@ window.__HAZEL_GAME__ = {
 loadPersistence();
 syncHudIcons();
 resizeCanvas();
-loadPuzzle(0);
+loadPuzzle(nextUnsolvedIndex());
 requestAnimationFrame(loop);

@@ -19,6 +19,8 @@ import {
 } from './audio.js';
 
 export const MAX_MARBLES = 40;
+const MAX_PUZZLE_MARBLES = 9;
+const PUZZLE_MARBLE_LIFE = 9; // seconds, so stray marbles never block a marble puzzle
 const MARBLE_PALETTE = ['#FF5C8A', '#FFD34A', '#4CE0F0', '#9E6CFF', '#4CE088', '#FF944D'];
 
 function closestPointOnSegment(px, py, ax, ay, bx, by) {
@@ -58,6 +60,8 @@ export class EffectsSim {
     this.windTimer = 0;
     this.rainActive = false;
     this.dropper = { active: false, x: 18, y: 12 };
+    this.marblePuzzle = null; // active marble puzzle, or null
+    this.onGoal = null; // called with 'bell' or 'basket'
     this.bumperPops = new Map(); // tileId -> 0..1 pulse
     this.spinnerStates = new Map(); // tileId -> { angle, omega }
     this.bellStates = new Map(); // tileId -> { angle, omega, ring, lastHitAt }
@@ -70,6 +74,12 @@ export class EffectsSim {
     this.spinnerStates.clear();
     this.bellStates.clear();
     this.dropper.active = false;
+    this.marblePuzzle = null;
+  }
+
+  startMarblePuzzle(puzzle, bounds) {
+    this.marblePuzzle = puzzle;
+    this.activateDropper(puzzle.dropper.x, puzzle.dropper.y, bounds);
   }
 
   clearMarbles() {
@@ -94,12 +104,16 @@ export class EffectsSim {
   dropFromDropper(bounds = { cols: GRID_COLS, rows: GRID_ROWS }, count = 3) {
     const cols = bounds?.cols ?? GRID_COLS;
     const rows = bounds?.rows ?? GRID_ROWS;
-    for (let i = 0; i < count; i += 1) {
-      const spread = (i - (count - 1) / 2) * 0.65;
+    // Marble puzzles drop one marble straight down, so building matters more than lucky bounces
+    const steady = Boolean(this.marblePuzzle);
+    const n = steady ? 1 : count;
+    const jitter = steady ? 0.08 : 1;
+    for (let i = 0; i < n; i += 1) {
+      const spread = (i - (n - 1) / 2) * 0.65;
       this.marbles.push({
-        x: Math.max(0.8, Math.min(cols - 0.8, this.dropper.x + spread + (Math.random() - 0.5) * 0.25)),
+        x: Math.max(0.8, Math.min(cols - 0.8, this.dropper.x + spread + (Math.random() - 0.5) * 0.25 * jitter)),
         y: Math.max(1.2, Math.min(rows - 0.5, this.dropper.y - 0.65 + Math.abs(spread) * 0.15)),
-        vx: (Math.random() - 0.5) * 2.2 + spread * 0.9,
+        vx: (Math.random() - 0.5) * 2.2 * jitter + spread * 0.9,
         vy: -0.6 - Math.random() * 0.8,
         r: 0.42,
         spin: Math.random() * Math.PI * 2,
@@ -109,8 +123,9 @@ export class EffectsSim {
         lastSoundAt: -1000,
       });
     }
-    if (this.marbles.length > MAX_MARBLES) {
-      this.marbles.splice(0, this.marbles.length - MAX_MARBLES);
+    const cap = this.marblePuzzle ? MAX_PUZZLE_MARBLES : MAX_MARBLES;
+    if (this.marbles.length > cap) {
+      this.marbles.splice(0, this.marbles.length - cap);
     }
   }
 
@@ -383,6 +398,7 @@ export class EffectsSim {
               bs.omega += (m.vx >= 0 ? 1 : -1) * Math.max(4.5, Math.min(10, Math.hypot(m.vx, m.vy)));
               bs.ring = 1.0;
               playBell(ch.color);
+              if (this.marblePuzzle) this.onGoal?.('bell');
               this.spawnSnapBurst(ch.cx, ch.cy, ch.color, 7);
             }
           }
@@ -435,8 +451,23 @@ export class EffectsSim {
         }
       }
 
+      // Rosie's basket catches marbles
+      const basket = this.marblePuzzle?.basket;
+      if (basket) {
+        this.marbles = this.marbles.filter((m) => {
+          const caught = Math.abs(m.x - basket.x) < basket.w / 2 && m.y < basket.h;
+          if (caught) {
+            this.spawnSnapBurst(basket.x, basket.h, 'amber', 12);
+            playChime('emerald');
+            this.onGoal?.('basket');
+          }
+          return !caught;
+        });
+      }
+
       // 8. Pairwise marble-to-marble elastic collisions!
-      const n = this.marbles.length;
+      // (off in marble puzzles, so rapid tapping cannot shove a pile of marbles to the goal)
+      const n = this.marblePuzzle ? 0 : this.marbles.length;
       for (let i = 0; i < n; i += 1) {
         const a = this.marbles[i];
         for (let j = i + 1; j < n; j += 1) {
@@ -478,6 +509,15 @@ export class EffectsSim {
       m.age += safeDt;
       m.trail.push({ x: m.x, y: m.y });
       if (m.trail.length > 9) m.trail.shift();
+    }
+    if (this.marblePuzzle) {
+      this.marbles = this.marbles.filter((m) => {
+        const resting = Math.hypot(m.vx, m.vy) < 0.5 && m.age > 0.5;
+        m.restTime = resting ? (m.restTime || 0) + safeDt : 0;
+        const done = m.age > PUZZLE_MARBLE_LIFE || m.restTime > 0.8;
+        if (done) this.spawnSnapBurst(m.x, m.y, 'turquoise', 6);
+        return !done;
+      });
     }
 
     // Update rain & splashes
