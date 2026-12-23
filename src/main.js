@@ -20,6 +20,7 @@ import {
   evaluatePuzzle,
   findBestSnap,
   findCharacterLanding,
+  getBridgeWalkHeight,
   isCharacterSupported,
   isPositionSheltered,
 } from './engine.js';
@@ -201,6 +202,7 @@ let lastFrameMs = performance.now();
 const tileBounces = new Map();
 
 // Character visual state
+let bridgeWalkTime = 0; // seconds Pip has been crossing a finished bridge
 const pipState = { x: 6.5, y: 0, vy: 0, anim: 'idle', facing: 1, reactTimer: 0, placed: false };
 const rosieState = { x: 17.5, y: 0, vy: 0, anim: 'idle', facing: -1, reactTimer: 0, placed: false };
 let lastMetrics = computeStageMetrics(viewW, viewH);
@@ -593,6 +595,7 @@ function positionCharactersForMode() {
   pipState.y = 0;
   pipState.vy = 0;
   pipState.placed = false;
+  bridgeWalkTime = 0;
   rosieState.y = 0;
   rosieState.vy = 0;
   rosieState.placed = false;
@@ -1299,13 +1302,24 @@ function updateCharacterAnims(dt) {
     pipState.anim = 'cheer';
     rosieState.anim = 'cheer';
     if (p && p.type === 'bridge' && evalResult.walkPath?.length > 1) {
-      const wave = (Math.sin(timeSec * 0.9) + 1) * 0.5;
-      const targetX = p.pipX + wave * (p.rosieX - p.pipX - 2.2);
-      pipState.facing = Math.cos(timeSec * 0.9) >= 0 ? 1 : -1;
-      pipState.x = targetX;
+      // Stroll over the bridge and back, starting from Pip's own bank
+      bridgeWalkTime += dt;
+      const wave = (1 - Math.cos(bridgeWalkTime * 0.9)) * 0.5;
+      pipState.x = p.pipX + wave * (p.rosieX - p.pipX - 2.2);
+      pipState.facing = Math.sin(bridgeWalkTime * 0.9) >= 0 ? 1 : -1;
+      const stepY = getBridgeWalkHeight(p, pipState.x, tiles) ?? pipState.y;
+      pipState.y += (stepY - pipState.y) * Math.min(1, dt * 14);
       pipState.anim = 'walk';
     }
     return;
+  }
+
+  if (bridgeWalkTime > 0) {
+    // The bridge changed under Pip: wait back on the bank
+    bridgeWalkTime = 0;
+    pipState.x = p?.pipX ?? pipState.x;
+    pipState.y = 0;
+    pipState.facing = 1;
   }
 
   if (pipState.reactTimer > 0) {

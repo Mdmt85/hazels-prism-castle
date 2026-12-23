@@ -586,6 +586,15 @@ function deckHeightAt(x, groundedTiles) {
   return deckY;
 }
 
+// Height of Pip's feet at x while crossing: the bridge or bank tiles, else the
+// ground. Over a small gap above the water it is null, so Pip can stride across.
+export function getBridgeWalkHeight(puzzle, x, tiles) {
+  const grounded = getGroundedIds(tiles);
+  const deckY = deckHeightAt(x, tiles.filter((t) => grounded.has(t.id)));
+  if (deckY !== null) return deckY;
+  return x > puzzle.brookX1 && x < puzzle.brookX2 ? null : 0;
+}
+
 // Walk away from the brook (dir -1 or 1) over ramps and steps on the bank
 // until the ground is one step away. False if a drop on the way is too big.
 function canReachGround(fromX, fromY, dir, groundedTiles) {
