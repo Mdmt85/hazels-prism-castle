@@ -466,11 +466,10 @@ function rayDownHitY(x, poly) {
 export function traceSunbeam(puzzle, tiles) {
   const origin = puzzle.sunOrigin;
   const target = { x: puzzle.flowerPos.x, y: puzzle.flowerPos.y + 1.05 };
-  const grounded = getGroundedIds(tiles);
 
+  // The hint circles hang in midair, so a floating window colors the light too
   const hits = [];
   for (const tile of tiles) {
-    if (!grounded.has(tile.id)) continue;
     const poly = getTilePolygon(tile);
     const ts = [];
     for (let i = 0; i < poly.length; i += 1) {
@@ -575,6 +574,32 @@ function evaluateRainShelter(puzzle, tiles) {
   };
 }
 
+const MAX_STEP = 2.05;
+
+// Highest grounded surface at x, or null where there is nothing to walk on
+function deckHeightAt(x, groundedTiles) {
+  let deckY = null;
+  for (const tile of groundedTiles) {
+    const y = rayDownHitY(x, getTilePolygon(tile));
+    if (y !== null && y >= 0.5 - EPS && (deckY === null || y > deckY)) deckY = y;
+  }
+  return deckY;
+}
+
+// Walk away from the brook (dir -1 or 1) over ramps and steps on the bank
+// until the ground is one step away. False if a drop on the way is too big.
+function canReachGround(fromX, fromY, dir, groundedTiles) {
+  let x = fromX;
+  let y = fromY;
+  while (y > MAX_STEP) {
+    x += dir * 0.5;
+    const nextY = deckHeightAt(x, groundedTiles) ?? 0;
+    if (Math.abs(nextY - y) > MAX_STEP) return false;
+    y = nextY;
+  }
+  return true;
+}
+
 function evaluateBridge(puzzle, tiles) {
   const grounded = getGroundedIds(tiles);
   const groundedTiles = tiles.filter((t) => grounded.has(t.id));
@@ -587,22 +612,16 @@ function evaluateBridge(puzzle, tiles) {
   const walkPath = [];
   let gap = 0;
   let maxGap = 0;
-  let prevY = 0;
+  let prevY = null;
   let validSteps = true;
 
   for (let x = startX; x <= endX + EPS; x += step) {
-    let deckY = null;
-    for (const tile of groundedTiles) {
-      const y = rayDownHitY(x, getTilePolygon(tile));
-      if (y !== null && y >= 0.5 - EPS) {
-        if (deckY === null || y > deckY) deckY = y;
-      }
-    }
+    const deckY = deckHeightAt(x, groundedTiles);
     if (deckY === null) {
       gap += step;
       if (gap > maxGap) maxGap = gap;
     } else {
-      if (Math.abs(deckY - prevY) > 2.05) {
+      if (prevY !== null && Math.abs(deckY - prevY) > MAX_STEP) {
         validSteps = false;
       }
       prevY = deckY;
@@ -611,8 +630,13 @@ function evaluateBridge(puzzle, tiles) {
     }
   }
 
-  // Also ensure final step down to right bank is walkable (<= 2.05 HU)
-  if (prevY > 2.05) validSteps = false;
+  // Both ends must be reachable from the ground, by one step or by ramps on the bank
+  if (walkPath.length > 0) {
+    const first = walkPath[0];
+    const last = walkPath[walkPath.length - 1];
+    if (!canReachGround(first.x, first.y, -1, groundedTiles)) validSteps = false;
+    if (!canReachGround(last.x, last.y, 1, groundedTiles)) validSteps = false;
+  }
 
   const solved = maxGap <= 0.5 + EPS && walkPath.length > 0 && validSteps;
   return {

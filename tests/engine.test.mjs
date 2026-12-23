@@ -199,6 +199,12 @@ test('all 13 puzzles fail empty and solve with valid architectures', () => {
     { shape: 'square', gx: 12, gy: 2, color: 'amber' },
   ]);
   assert.equal(evaluatePuzzle(greenSun, solvedGreenSun).solved, true, 'sapphire + amber must bloom emerald flower');
+  const floatingGreenSun = makeTiles([
+    { shape: 'square', gx: 8, gy: 6, color: 'sapphire' },
+    { shape: 'square', gx: 12, gy: 3, color: 'amber' },
+  ]);
+  assert.equal(evaluatePuzzle(greenSun, floatingGreenSun).solved, true, 'windows floating on the hint circles must count');
+  assert.equal(evaluatePuzzle(greenSun, floatingGreenSun.slice(0, 1)).solved, false, 'one window must not be enough');
 
   // Puzzle 7: Brook Bridge (x=9 to x=15)
   const bridge = PUZZLES.find((p) => p.id === 'brook-bridge');
@@ -218,6 +224,22 @@ test('all 13 puzzles fail empty and solve with valid architectures', () => {
     { shape: 'pillar', gx: 12, gy: 0, rot: 90 },
   ]);
   assert.equal(evaluatePuzzle(bridge, beamBridge).solved, true, 'two horizontal pillar beams must solve bridge');
+  const tallDeck = [
+    { shape: 'pillar', gx: 8, gy: 2, rot: 90 },
+    { shape: 'pillar', gx: 12, gy: 2, rot: 90 },
+  ];
+  const leftSteps = [
+    { shape: 'buttress', gx: 5, gy: 0, rot: 270 },
+    { shape: 'square', gx: 7, gy: 0 },
+  ];
+  const rightSteps = [
+    { shape: 'square', gx: 15, gy: 0 },
+    { shape: 'buttress', gx: 17, gy: 0, rot: 0 },
+  ];
+  const bridgeSolved = (specs) => evaluatePuzzle(bridge, makeTiles(specs)).solved;
+  assert.equal(bridgeSolved([...leftSteps, ...tallDeck, ...rightSteps]), true, 'tall bridge with ramps must solve');
+  assert.equal(bridgeSolved(tallDeck), false, 'floating bridge must fail');
+  assert.equal(bridgeSolved([...leftSteps, ...tallDeck]), false, 'bridge that ends in a tall drop must fail');
 
   // Puzzle 8: Purple Crystal Beam (ruby + sapphire from (21,12) -> (8,0))
   const purpleSun = PUZZLES.find((p) => p.id === 'purple-crystal');
